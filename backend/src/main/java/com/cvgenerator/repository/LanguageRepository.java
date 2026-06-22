@@ -1,0 +1,1 @@
+package com.cvgenerator.repository; import com.cvgenerator.entity.Language; import org.springframework.data.jpa.repository.JpaRepository; public interface LanguageRepository extends JpaRepository<Language, Long> {}  

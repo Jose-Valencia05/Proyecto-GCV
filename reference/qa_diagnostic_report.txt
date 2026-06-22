@@ -1,0 +1,27 @@
+[2026-05-10T15:24:00]
+MODULO EVALUADO: Identidad (Frontend + Backend)
+ESTADO: [PASSED]
+DETALLE: Endpoints de autenticación (Login, Registro, OAuth2) y seguridad por JWT están completamente implementados e integrados.
+
+[2026-05-10T15:24:00]
+MODULO EVALUADO: Transaccional (Wallet)
+ESTADO: [PASSED]
+DETALLE: La exportación PDF realiza un consumo transaccional de créditos, con auditoría e intercepción de saldo insuficiente (HTTP 402) enrutado correctamente al Paywall en UI.
+
+[2026-05-10T15:24:00]
+MODULO EVALUADO: UI y Estado (Frontend) - Sincronización de Master Pool
+ERROR ENCONTRADO: Falta de hidratación para Etiquetas y Resúmenes. Aunque `useCvStore.ts` contiene la lógica para cargar ambos (`fetchTags`, `fetchSummaries`), el componente principal nunca los invoca al cargar la página. Como resultado, las etiquetas siempre aparecen vacías.
+ARCHIVO AFECTADO: frontend/app/generator/page.tsx
+ACCIÓN REQUERIDA PARA SOLUCIONARLO: Invocar `fetchTags(token)` y `fetchSummaries(token)` simultáneamente con `fetchMyCV(token)` dentro del useEffect de hidratación.
+
+[2026-05-10T15:24:00]
+MODULO EVALUADO: Relacional (Backend) - Validaciones de Negocio
+ERROR ENCONTRADO: Vulnerabilidad en la integridad de datos temporales. El Frontend bloquea visualmente fechas inconsistentes (ej. Fecha de fin anterior a fecha de inicio), pero el Backend acepta la mutación ciegamente en `CvService.saveMyCv`. Un request directo a la API puede corromper la base de datos.
+ARCHIVO AFECTADO: backend/src/main/java/com/cvgenerator/service/CvService.java
+ACCIÓN REQUERIDA PARA SOLUCIONARLO: Añadir lógica de validación cronológica estricta en el Backend antes de persistir las entidades Employment y AcademicFormation, lanzando IllegalArgumentException / HTTP 400.
+
+[2026-05-10T15:24:00]
+MODULO EVALUADO: UI y Estado (Frontend) / Relacional (Backend) - Subida de Fotografía
+ERROR ENCONTRADO: Endpoint fantasma. La función `handleFile` en la UI dispara un multipart/form-data POST a `/api/cv/upload-photo`, pero dicho endpoint no existe en los Controladores de Spring Boot. Resultará siempre en un HTTP 404 (Not Found).
+ARCHIVO AFECTADO: backend/src/main/java/com/cvgenerator/controller/CvController.java
+ACCIÓN REQUERIDA PARA SOLUCIONARLO: Desarrollar el endpoint `@PostMapping("/upload-photo")` en el Backend, acoplar lógica para subir el binario (File System / S3), guardar en la tabla `tab_asset` y devolver el JSON con la `url` generada.

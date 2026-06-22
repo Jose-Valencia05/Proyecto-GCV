@@ -1,0 +1,77 @@
+# ==========================================
+# CV Generator SaaS - Root .gitignore
+# Covers Frontend (Node/Next.js) & Backend (Java/Spring)
+# ==========================================
+
+# ------------------------------------------
+# IDEs and System Files (Universal)
+# ------------------------------------------
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+*.class
+Thumbs.db
+.DS_Store
+*.log
+hs_err_pid*
+
+# ------------------------------------------
+# Security & Credentials Protection (Critical)
+# ------------------------------------------
+# Blocks absolutely any file containing "env" or "secret" in any folder
+*env*
+*secret*
+*secrets*
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env.*.local
+*.env
+application-secret.properties
+**/application-secret.properties
+**/secrets/
+**/config/secrets/
+
+# ------------------------------------------
+# Frontend - Next.js / Node (under /frontend)
+# ------------------------------------------
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/build/
+frontend/dist/
+frontend/npm-debug.log*
+frontend/yarn-debug.log*
+frontend/yarn-error.log*
+frontend/pnpm-debug.log*
+frontend/.env*
+frontend/coverage/
+
+# ------------------------------------------
+# Backend - Maven / Java / Spring (under /backend)
+# ------------------------------------------
+backend/target/
+backend/bin/
+backend/.settings/
+backend/.classpath
+backend/.project
+backend/.mvn/wrapper/maven-wrapper.jar
+backend/mvnw.cmd
+backend/mvnw
+# Exclude maven wrapper scripts if they are needed, but ignore the jar
+!backend/mvnw
+!backend/mvnw.cmd
+
+# ------------------------------------------
+# Database Temp/Local Data (under /database)
+# ------------------------------------------
+database/data/
+database/pgdata/
+*.sql.gz
+*.sql.zip

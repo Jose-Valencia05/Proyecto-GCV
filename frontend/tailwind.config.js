@@ -1,0 +1,68 @@
+/** @type {import('tailwindcss').Config} */
+module.exports = {
+  content: [
+    "./app/**/*.{js,ts,jsx,tsx,mdx}",
+    "./components/**/*.{js,ts,jsx,tsx,mdx}",
+    "./src/**/*.{js,ts,jsx,tsx,mdx}",
+  ],
+  theme: {
+    extend: {
+      fontFamily: {
+          headline: ["var(--font-manrope)", "sans-serif"],
+          display: ["var(--font-manrope)", "sans-serif"],
+          body: ["var(--font-inter)", "sans-serif"],
+          label: ["var(--font-inter)", "sans-serif"]
+      },
+      colors: {
+          "outline": "#989080",
+          "on-primary": "#3e2e00",
+          "error-container": "#93000a",
+          "on-tertiary-fixed": "#10183f",
+          "inverse-primary": "#725c21",
+          "surface-tint": "#e1c37e",
+          "on-secondary-fixed": "#231b06",
+          "error": "#ffb4ab",
+          "on-primary-fixed-variant": "#58440a",
+          "inverse-surface": "#dbe1ff",
+          "primary-container": "#c9ad6a",
+          "tertiary-container": "#a6addd",
+          "on-primary-container": "#544006",
+          "background": "#001039",
+          "surface-bright": "#1d3575",
+          "on-secondary-fixed-variant": "#50462c",
+          "secondary-fixed": "#f2e1be",
+          "surface": "#001039",
+          "on-error-container": "#ffdad6",
+          "on-primary-fixed": "#251a00",
+          "tertiary": "#c1c8fa",
+          "surface-dim": "#001039",
+          "on-secondary-container": "#c3b493",
+          "surface-container-high": "#072565",
+          "primary-fixed-dim": "#e1c37e",
+          "secondary": "#d5c5a4",
+          "surface-container-highest": "#173170",
+          "primary-fixed": "#fedf97",
+          "tertiary-fixed": "#dee0ff",
+          "on-surface-variant": "#cfc5b5",
+          "inverse-on-surface": "#112c6b",
+          "surface-variant": "#173170",
+          "surface-container-low": "#00174b",
+          "surface-container": "#001b53",
+          "on-tertiary-fixed-variant": "#3d446d",
+          "on-error": "#690005",
+          "primary": "#e6c883",
+          "surface-container-lowest": "#000b2e",
+          "secondary-container": "#50462c",
+          "outline-variant": "#4c4639",
+          "on-surface": "#dbe1ff",
+          "on-tertiary-container": "#394069",
+          "on-tertiary": "#262d55",
+          "on-secondary": "#392f18",
+          "secondary-fixed-dim": "#d5c5a4",
+          "tertiary-fixed-dim": "#bdc4f5",
+          "on-background": "#dbe1ff"
+      }
+    }
+  },
+  plugins: [require("tailwindcss-animate"), require("@tailwindcss/typography")],
+}

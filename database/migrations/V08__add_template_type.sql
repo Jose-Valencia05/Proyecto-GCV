@@ -1,0 +1,1 @@
+ALTER TABLE tab_cv_draft ADD COLUMN template_type VARCHAR(50) DEFAULT 'ORIGINAL';

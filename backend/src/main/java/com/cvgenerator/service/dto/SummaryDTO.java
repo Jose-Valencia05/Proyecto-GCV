@@ -1,0 +1,1 @@
+package com.cvgenerator.service.dto; import lombok.Data; import java.util.List; @Data public class SummaryDTO { private Long id; private String content; private boolean isActive; private List<TagDTO> tags; } 

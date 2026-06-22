@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+
+.material-symbols-outlined {
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+.glass-panel {
+    background: rgba(23, 49, 112, 0.4);
+    backdrop-filter: blur(12px);
+}
+
+.amber-glow-card {
+    border-left: 2px solid #e6c883;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #dbe1ff;
+    -webkit-box-shadow: 0 0 0px 1000px #173170 inset;
+    transition: background-color 5000s ease-in-out 0s;
+}

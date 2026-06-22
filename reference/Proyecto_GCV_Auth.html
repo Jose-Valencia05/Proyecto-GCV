@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "outline": "#989080",
+                        "on-primary": "#3e2e00",
+                        "error-container": "#93000a",
+                        "on-tertiary-fixed": "#10183f",
+                        "inverse-primary": "#725c21",
+                        "surface-tint": "#e1c37e",
+                        "on-secondary-fixed": "#231b06",
+                        "error": "#ffb4ab",
+                        "on-primary-fixed-variant": "#58440a",
+                        "inverse-surface": "#dbe1ff",
+                        "primary-container": "#c9ad6a",
+                        "tertiary-container": "#a6addd",
+                        "on-primary-container": "#544006",
+                        "background": "#001039",
+                        "surface-bright": "#1d3575",
+                        "on-secondary-fixed-variant": "#50462c",
+                        "secondary-fixed": "#f2e1be",
+                        "surface": "#001039",
+                        "on-error-container": "#ffdad6",
+                        "on-primary-fixed": "#251a00",
+                        "tertiary": "#c1c8fa",
+                        "surface-dim": "#001039",
+                        "on-secondary-container": "#c3b493",
+                        "surface-container-high": "#072565",
+                        "primary-fixed-dim": "#e1c37e",
+                        "secondary": "#d5c5a4",
+                        "surface-container-highest": "#173170",
+                        "primary-fixed": "#fedf97",
+                        "tertiary-fixed": "#dee0ff",
+                        "on-surface-variant": "#cfc5b5",
+                        "inverse-on-surface": "#112c6b",
+                        "surface-variant": "#173170",
+                        "surface-container-low": "#00174b",
+                        "surface-container": "#001b53",
+                        "on-tertiary-fixed-variant": "#3d446d",
+                        "on-error": "#690005",
+                        "primary": "#e6c883",
+                        "surface-container-lowest": "#000b2e",
+                        "secondary-container": "#50462c",
+                        "outline-variant": "#4c4639",
+                        "on-surface": "#dbe1ff",
+                        "on-tertiary-container": "#394069",
+                        "on-tertiary": "#262d55",
+                        "on-secondary": "#392f18",
+                        "secondary-fixed-dim": "#d5c5a4",
+                        "tertiary-fixed-dim": "#bdc4f5",
+                        "on-background": "#dbe1ff"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "fontFamily": {
+                        "headline": ["Manrope"],
+                        "display": ["Manrope"],
+                        "body": ["Inter"],
+                        "label": ["Inter"]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .glass-panel {
+            background: rgba(23, 49, 112, 0.4);
+            backdrop-filter: blur(12px);
+        }
+        .amber-glow-card {
+            border-left: 2px solid #e6c883;
+        }
+        input:-webkit-autofill,
+        input:-webkit-autofill:hover, 
+        input:-webkit-autofill:focus {
+            -webkit-text-fill-color: #dbe1ff;
+            -webkit-box-shadow: 0 0 0px 1000px #173170 inset;
+            transition: background-color 5000s ease-in-out 0s;
+        }
+    </style>
+</head>
+<body class="bg-background text-on-surface font-body selection:bg-primary selection:text-on-primary">
+<!-- TopAppBar suppression logic: Transactional screens hide the nav links but keep Brand Identity -->
+<header class="fixed top-0 left-0 right-0 z-50 bg-[#001039] shadow-[0_20px_40px_rgba(0,0,0,0.4)]">
+<div class="flex justify-between items-center px-8 py-4 w-full max-w-7xl mx-auto">
+<div class="text-xl font-manrope font-bold text-[#C9AD6A]">CV_Generator_V2</div>
+<div class="hidden md:flex gap-8 items-center">
+<!-- Navigation links suppressed for focus, but branding maintained -->
+<a class="text-[#dbe1ff]/70 font-inter text-sm hover:text-[#C9AD6A] transition-colors duration-300" href="#">Back to Website</a>
+</div>
+</div>
+</header>
+<main class="min-h-screen pt-24 pb-12 px-6 flex flex-col items-center justify-center relative overflow-hidden">
+<!-- Aesthetic Background Elements -->
+<div class="absolute top-[-10%] right-[-10%] w-[500px] h-[500px] bg-primary/5 blur-[120px] rounded-full"></div>
+<div class="absolute bottom-[-5%] left-[-5%] w-[400px] h-[400px] bg-surface-bright/20 blur-[100px] rounded-full"></div>
+<div class="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+<!-- Left Side: Editorial Authority / Branding -->
+<div class="lg:col-span-6 space-y-8">
+<div class="inline-flex items-center gap-2 px-3 py-1 bg-surface-container-highest rounded-full">
+<span class="material-symbols-outlined text-primary text-sm" style="font-variation-settings: 'FILL' 1;">verified_user</span>
+<span class="text-xs font-bold font-display uppercase tracking-widest text-primary">Premium Experience</span>
+</div>
+<h1 class="font-headline font-extrabold text-5xl md:text-6xl text-on-surface leading-tight tracking-tight">
+                    Craft your <span class="text-primary">Professional</span> narrative.
+                </h1>
+<p class="text-on-surface-variant text-lg max-w-md font-body leading-relaxed">
+                    Access our high-precision resume engines and bespoke concierge templates. Join the elite network of career innovators.
+                </p>
+<div class="grid grid-cols-2 gap-6 pt-4">
+<div class="p-6 bg-surface-container-low amber-glow-card">
+<div class="text-primary font-bold text-2xl font-headline">50+</div>
+<div class="text-on-surface-variant text-sm font-label uppercase tracking-wider mt-1">Global Templates</div>
+</div>
+<div class="p-6 bg-surface-container-low">
+<div class="text-primary font-bold text-2xl font-headline">AI</div>
+<div class="text-on-surface-variant text-sm font-label uppercase tracking-wider mt-1">Precision Analysis</div>
+</div>
+</div>
+</div>
+<!-- Right Side: The Auth Component -->
+<div class="lg:col-span-6 flex justify-center lg:justify-end">
+<div class="w-full max-w-md glass-panel p-1 rounded-xl shadow-[0_20px_40px_rgba(0,0,0,0.4)]">
+<div class="bg-surface-container rounded-lg p-8">
+<!-- Tabs Header -->
+<div class="flex p-1 bg-surface-container-lowest rounded-md mb-8">
+<button class="flex-1 py-2 text-sm font-bold font-display text-on-primary bg-primary rounded-md shadow-sm transition-all duration-300" id="login-tab-trigger">Login</button>
+<button class="flex-1 py-2 text-sm font-bold font-display text-on-surface-variant hover:text-on-surface transition-all duration-300" id="register-tab-trigger">Register</button>
+</div>
+<!-- Login Form Content -->
+<div class="space-y-6" id="login-form">
+<div class="space-y-2">
+<label class="block text-sm font-medium font-label text-on-surface-variant uppercase tracking-wider">Email Address</label>
+<div class="relative">
+<input class="w-full bg-surface-container-highest border-none rounded-md px-4 py-3 text-on-surface focus:ring-1 focus:ring-primary placeholder:text-on-surface-variant/30 transition-all font-body" placeholder="name@concierge.com" type="email"/>
+</div>
+</div>
+<div class="space-y-2">
+<div class="flex justify-between items-center">
+<label class="block text-sm font-medium font-label text-on-surface-variant uppercase tracking-wider">Password</label>
+<a class="text-xs font-label text-primary hover:underline" href="#">Forgot?</a>
+</div>
+<input class="w-full bg-surface-container-highest border-none rounded-md px-4 py-3 text-on-surface focus:ring-1 focus:ring-primary placeholder:text-on-surface-variant/30 transition-all font-body" placeholder="••••••••" type="password"/>
+</div>
+<button class="w-full py-4 bg-gradient-to-r from-primary to-primary-container text-on-primary font-bold font-display rounded-md shadow-lg active:scale-[0.98] transition-all duration-300 mt-4 uppercase tracking-widest text-sm">
+                                Enter Workspace
+                            </button>
+</div>
+<!-- Register Form Content (Hidden by default for visual mockup) -->
+<div class="space-y-6 hidden" id="register-form">
+<div class="space-y-2">
+<label class="block text-sm font-medium font-label text-on-surface-variant uppercase tracking-wider">Full Name</label>
+<input class="w-full bg-surface-container-highest border-none rounded-md px-4 py-3 text-on-surface focus:ring-1 focus:ring-primary placeholder:text-on-surface-variant/30 transition-all font-body" placeholder="Julian Sterling" type="text"/>
+</div>
+<div class="space-y-2">
+<label class="block text-sm font-medium font-label text-on-surface-variant uppercase tracking-wider">Email Address</label>
+<input class="w-full bg-surface-container-highest border-none rounded-md px-4 py-3 text-on-surface focus:ring-1 focus:ring-primary placeholder:text-on-surface-variant/30 transition-all font-body" placeholder="name@concierge.com" type="email"/>
+</div>
+<div class="space-y-2">
+<label class="block text-sm font-medium font-label text-on-surface-variant uppercase tracking-wider">Password</label>
+<input class="w-full bg-surface-container-highest border-none rounded-md px-4 py-3 text-on-surface focus:ring-1 focus:ring-primary placeholder:text-on-surface-variant/30 transition-all font-body" placeholder="••••••••" type="password"/>
+</div>
+<button class="w-full py-4 bg-gradient-to-r from-primary to-primary-container text-on-primary font-bold font-display rounded-md shadow-lg active:scale-[0.98] transition-all duration-300 mt-4 uppercase tracking-widest text-sm">
+                                Create Account
+                            </button>
+</div>
+<!-- Social Auth / Alternative -->
+<div class="mt-10 relative">
+<div class="absolute inset-0 flex items-center">
+<div class="w-full border-t border-on-surface-variant/10"></div>
+</div>
+<div class="relative flex justify-center text-xs uppercase tracking-widest font-label">
+<span class="bg-surface-container px-4 text-on-surface-variant">Or continue with</span>
+</div>
+</div>
+<div class="mt-6 flex gap-4">
+<button class="flex-1 flex items-center justify-center gap-2 py-3 bg-surface-container-low hover:bg-surface-container-highest transition-colors rounded-md group">
+<img alt="Google" class="w-4 h-4 grayscale group-hover:grayscale-0 transition-all" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA9_PuhxOaYAi5k6dCKsRtrBKOVwc6M8ezgGsvilWAKgjMvjHrkNGK2OBLo10MaNWovI-Ahg58hN6yfoXqhCLXxHh9X3eIUwJyHE4ELDzKARU1L0d7x718TMdhe5KG53roF-wlD10H6NsRglvvc6jWB_0isr2jN6sD09C3FjION8QrU9D66n-vZAuBMmqVTunoERfyUlnGwBvhO_XKTn3xYztix6F7AfiEf9XcvC9s2J9YX6bnNs8JFvFum0maorbpkzjvvOWY4n_I"/>
+<span class="text-xs font-bold text-on-surface-variant font-label">GOOGLE</span>
+</button>
+<button class="flex-1 flex items-center justify-center gap-2 py-3 bg-surface-container-low hover:bg-surface-container-highest transition-colors rounded-md group">
+<span class="material-symbols-outlined text-sm text-on-surface-variant" style="font-variation-settings: 'FILL' 1;">terminal</span>
+<span class="text-xs font-bold text-on-surface-variant font-label">GITHUB</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<footer class="w-full py-12 bg-[#001039] border-t border-[#dbe1ff]/10">
+<div class="flex flex-col md:flex-row justify-between items-center px-8 w-full max-w-7xl mx-auto gap-8">
+<div class="space-y-4 text-center md:text-left">
+<div class="font-manrope font-bold text-[#C9AD6A]">CV_Generator_V2</div>
+<p class="font-inter text-sm text-[#dbe1ff]/50">© 2024 CV_Generator_V2. The Midnight Concierge Experience.</p>
+</div>
+<div class="flex gap-8">
+<a class="font-inter text-sm text-[#dbe1ff]/50 hover:text-[#C9AD6A] opacity-80 hover:opacity-100 transition-opacity" href="#">Privacy Policy</a>
+<a class="font-inter text-sm text-[#dbe1ff]/50 hover:text-[#C9AD6A] opacity-80 hover:opacity-100 transition-opacity" href="#">Terms of Service</a>
+<a class="font-inter text-sm text-[#dbe1ff]/50 hover:text-[#C9AD6A] opacity-80 hover:opacity-100 transition-opacity" href="#">Contact Support</a>
+</div>
+</div>
+</footer>
+<!-- Interactive Logic (Tab Switching Implementation) -->
+<script>
+        const loginTabTrigger = document.getElementById('login-tab-trigger');
+        const registerTabTrigger = document.getElementById('register-tab-trigger');
+        const loginForm = document.getElementById('login-form');
+        const registerForm = document.getElementById('register-form');
+
+        loginTabTrigger.addEventListener('click', () => {
+            // Update UI State
+            loginTabTrigger.classList.add('bg-primary', 'text-on-primary', 'shadow-sm');
+            loginTabTrigger.classList.remove('text-on-surface-variant');
+            registerTabTrigger.classList.remove('bg-primary', 'text-on-primary', 'shadow-sm');
+            registerTabTrigger.classList.add('text-on-surface-variant');
+            
+            // Toggle Forms
+            loginForm.classList.remove('hidden');
+            registerForm.classList.add('hidden');
+        });
+
+        registerTabTrigger.addEventListener('click', () => {
+            // Update UI State
+            registerTabTrigger.classList.add('bg-primary', 'text-on-primary', 'shadow-sm');
+            registerTabTrigger.classList.remove('text-on-surface-variant');
+            loginTabTrigger.classList.remove('bg-primary', 'text-on-primary', 'shadow-sm');
+            loginTabTrigger.classList.add('text-on-surface-variant');
+            
+            // Toggle Forms
+            registerForm.classList.remove('hidden');
+            loginForm.classList.add('hidden');
+        });
+    </script>
+</body></html>

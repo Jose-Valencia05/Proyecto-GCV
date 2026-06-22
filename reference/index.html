@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>José Demetrio Valencia Mota — CV</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Source+Sans+3:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============================================================
+     SWITCHER BAR
+============================================================ -->
+<div class="switcher">
+  <span class="switcher-label">Perfil:</span>
+  <button class="active" onclick="switchProfile('completo', this)">Completo</button>
+  <button onclick="switchProfile('desarrollador', this)">Desarrollador</button>
+  <button onclick="switchProfile('docente', this)">Docente</button>
+  <button class="print-btn" onclick="window.print()">⎙ Imprimir / PDF</button>
+</div>
+
+<div class="page-wrap">
+<div class="cv">
+
+<!-- ============================================================
+     PERFIL: COMPLETO
+============================================================ -->
+<div class="profile-section active" id="perfil-completo">
+
+  <!-- HEADER -->
+  <div class="cv-header">
+    <div class="header-top">
+      <div class="header-left">
+        <div class="cv-name">José Demetrio Valencia Mota</div>
+        <div class="cv-title">Desarrollador Full Stack &amp; Docente · QA · Backend · Salud Digital</div>
+        <div class="cv-contact">
+          <span>jose.valencia.mota@gmail.com</span>
+          <span>5580346121</span>
+          <span>linkedin.com/in/jose-demetrio-valencia-mota</span>
+          <span>Azcapotzalco, CDMX</span>
+        </div>
+      </div>
+      <div class="header-photo">
+        <img src="img/ImagenCV.jpg" alt="José Demetrio Valencia Mota">
+      </div>
+    </div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="cv-summary">
+    Desarrollador Full Stack con experiencia en sistemas de <strong>Salud Digital</strong> (Angular, PHP, MySQL) y backend en <strong>C# (.NET)</strong>. Experiencia en QA, integración de APIs gubernamentales (CURP, RFC, Cédulas SEP) y automatización de procesos. Logro cuantificado: reducción de proceso crítico de <strong>5 minutos a 11 segundos</strong>. Habilidades pedagógicas probadas como docente de Matemáticas, Física y Programación en distintos niveles educativos, y gestión de equipos Scrum como Adjunto.
+  </div>
+
+  <!-- SKILLS BAR -->
+  <div class="skills-bar">
+    <strong>Lenguajes:</strong> Java, C#, PHP, SQL, Python, JavaScript (Angular), Swift, R, Visual Basic &nbsp;·&nbsp;
+    <strong>Bases de Datos:</strong> MySQL, MariaDB, SQL Server, Oracle &nbsp;·&nbsp;
+    <strong>Tecnologías:</strong> Angular, ASP.NET, Entity Framework, WhatsApp Cloud API, Webhooks, API REST &nbsp;·&nbsp;
+    <strong>Testing/QA:</strong> Postman, UAT, Jira, Pruebas Funcionales y de Rendimiento &nbsp;·&nbsp;
+    <strong>Herramientas:</strong> Git, GitHub, GitLab, VS Code, DBeaver, Beekeeper Studio, XAMPP, Linux, DBT
+  </div>
+
+  <div class="cv-body">
+
+    <!-- EXPERIENCIA PROFESIONAL -->
+    <div class="section">
+      <div class="section-title">Experiencia Profesional</div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">BWR Soluciones Tecnológicas Especializadas</div>
+          <div class="job-dates">Feb 2026 – Presente</div>
+          <span class="job-tag">Actual</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Desarrollador Full Stack Junior</div>
+          <ul class="job-bullets">
+            <li>Desarrollo de módulos Full Stack (<strong>Angular + PHP + MySQL/MariaDB</strong>) para <strong>MATILDE</strong>, sistema hospitalario que gestiona médicos, laboratorio, facturación y patología.</li>
+            <li>Implementé lógica de <strong>Dirty Checking</strong> para validación de CURP/RFC, eliminando peticiones redundantes y reduciendo costo de tokens de API de identidad (Verificamex, Nufi, SEP).</li>
+            <li>Configuré integración completa de <strong>WhatsApp Cloud API</strong> con webhooks dinámicos para confirmación automática de citas médicas.</li>
+            <li>Implementé <strong>RBAC dinámico</strong> (menús padre-hijo en Angular) construido desde base de datos con permisos por grupo de usuario.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">UNAM FES Acatlán</div>
+          <div class="job-dates">Feb 2026 – May 2026</div>
+          <span class="job-tag">Docencia</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Profesor Adjunto — Metodología Scrum</div>
+          <ul class="job-bullets">
+            <li>Supervisé <strong>3 equipos de desarrollo</strong> (16–20 personas c/u) bajo <strong>Scrum + Jira</strong>, con roles PO, Scrum Master y Developers.</li>
+            <li>Retroalimenté semanalmente a los Product Owners con cliente, profesor, requerimientos y decisiones técnicas del sistema.</li>
+            <li>Revisé minutas semanales de avances, stoppers y blockers de los 3 proyectos. Los <strong>3 proyectos finalizaron exitosamente</strong> con calificaciones asentadas.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">Inteliti / Televisa Univisión</div>
+          <div class="job-dates">Feb 2025 – Sep 2025</div>
+          <span class="job-tag">QA</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Analista de Pruebas (QA)</div>
+          <ul class="job-bullets">
+            <li>Lideré sesiones de UAT y gestión de incidencias en <strong>Jira</strong> bajo metodología Scrum con el equipo de Consultoría Interna de Televisa Univisión.</li>
+            <li>Identifiqué y propuse mejora que optimizó un cuello de botella: proceso de <span class="highlight">5 minutos → 11 segundos</span>.</li>
+            <li>Creé Matriz de Casos de Prueba e informes de ejecución para sistemas de gestión de seguridad y campañas publicitarias.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">UNAM FES Acatlán — DSI</div>
+          <div class="job-dates">Ene 2025 – May 2025</div>
+          <span class="job-tag">Backend</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Analista Programador</div>
+          <ul class="job-bullets">
+            <li>Desarrollé en <strong>C# (.NET) y SQL</strong> dos sistemas de automatización de trámites para el Departamento de Educación Continua (DEC).</li>
+            <li>Integré con el <strong>Web Service de RENAPO</strong> para validación y consulta de datos de CURPs, unificando la verificación en SQL Server.</li>
+            <li>Refactoricé código heredado y optimicé algoritmos CRUD, estabilizando sistemas críticos.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">UNAM FES Acatlán</div>
+          <div class="job-dates">Feb 2024 – Oct 2024</div>
+          <span class="job-tag">Docencia</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Instructor de Programación en Java</div>
+          <ul class="job-bullets">
+            <li>Seleccionado por la <strong>División de Matemáticas e Ingeniería</strong> para impartir el curso extracurricular "Básico de Programación en Java".</li>
+            <li>Impartí el curso en <strong>dos semestres consecutivos</strong> (40 horas en total) debido al éxito del programa.</li>
+            <li>Instructor del Taller de Álgebra para egresados de bachillerato UNAM, reforzando bases para carreras de Área 1.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">UNAM FES Acatlán</div>
+          <div class="job-dates">Mar 2024 – Sep 2024</div>
+          <span class="job-tag">Investigación</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Asistente de Investigación y Transcriptor en Braille</div>
+          <ul class="job-bullets">
+            <li><strong>Proyecto:</strong> "Signografía Matemática Universal" — Dr. Hugo Reyes Martínez | UNAM FES Acatlán.</li>
+            <li>Transcripción de simbología matemática compleja a Braille usando <strong>DBT (Duxbury Braille Translator)</strong>.</li>
+            <li>Producción del folleto en formato dual (Braille + caracteres visuales); impreso, encuadernado y tramitado con <strong>registro ISBN</strong>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">Centro de Estudios "Impulsa"</div>
+          <div class="job-dates">Mar 2017 – Mar 2020</div>
+          <span class="job-tag">Docencia</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Instructor Académico — Matemáticas, Física y Ciencias</div>
+          <ul class="job-bullets">
+            <li>Mentor y formador de <strong>más de 250 estudiantes</strong> de Secundaria, Preparatoria y Universidad.</li>
+            <li>Instructor en <strong>6 cursos intensivos</strong> de preparación para UNAM, IPN, Militar y COMIPEMS, grupos de hasta 50 alumnos.</li>
+            <li>Materias: Matemáticas, Física, Biología, Geografía y Ética en distintos niveles educativos.</li>
+            <li>Logro: <span class="highlight">80% de tasa de éxito</span> en ingreso a primera opción (bachillerato y universidad).</li>
+            <li>Logro: el <span class="highlight">75% de alumnos en riesgo</span> regularizaron sus materias de Matemáticas.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">Freelance</div>
+          <div class="job-dates">Sep 2019 – Nov 2019</div>
+          <span class="job-tag">Desarrollo</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Desarrollador Java — Proyecto "Igualación de Estímulos Equivalentes"</div>
+          <ul class="job-bullets">
+            <li>Desarrollé aplicación de escritorio completa en <strong>Java Swing/AWT</strong> para automatización de un test psicométrico.</li>
+            <li>Gestioné el ciclo de vida completo: levantamiento de requerimientos, diseño, POO, persistencia en .xlsx y entrega.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- FORMACIÓN ACADÉMICA -->
+    <div class="section">
+      <div class="section-title">Formación Académica</div>
+      <div class="edu-grid">
+        <div class="edu-item">
+          <div class="edu-degree">Licenciatura en Matemáticas Aplicadas y Computación</div>
+          <div class="edu-school">UNAM — FES Acatlán &nbsp;·&nbsp; 2021 – Presente</div>
+          <div class="edu-note">Mentoría de estudiantes (PIMAC). Participante activo en comunidad académica.</div>
+        </div>
+        <div class="edu-item">
+          <div class="edu-degree">Ingeniería en Sistemas Computacionales</div>
+          <div class="edu-school">IPN — ESCOM &nbsp;·&nbsp; Estudios en Pausa</div>
+          <div class="edu-note">Pausa estratégica para finalización de Licenciatura en UNAM.</div>
+        </div>
+        <div class="edu-item">
+          <div class="edu-degree">Bachillerato Técnico en Programación</div>
+          <div class="edu-school">IPN — CECyT 9 "Juan de Dios Bátiz" &nbsp;·&nbsp; Finalizado</div>
+          <div class="edu-note">Acreditación mediante examen CENEVAL (Acuerdo 286). Base técnica en programación y ciencias.</div>
+        </div>
+        <div class="edu-item">
+          <div class="edu-degree">Técnico en Circuitos Eléctricos (960 hrs)</div>
+          <div class="edu-school">Sec. Técnica 78 "Enrique Arteaga Luna" &nbsp;·&nbsp; 2013–2016</div>
+          <div class="edu-note">Diploma en diseño de circuitos eléctricos.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECONOCIMIENTOS -->
+    <div class="section">
+      <div class="section-title">Reconocimientos y Certificados</div>
+      <div class="awards-list">
+        <div class="award-item">2° Lugar — Concurso de Programación Competitiva | XIX Semana Académica MAC — UNAM FES Acatlán, Feb 2023</div>
+        <div class="award-item">1er Lugar — Expo Bátiz 2017, proyecto Artículos Reciclados | IPN CECyT 9</div>
+        <div class="award-item">Participante — 23° Concurso Nacional de Matemáticas "Pierre Fermat" | ESFM-IPN, Jun 2019</div>
+        <div class="award-item">Java Fundamentals &amp; Database Foundations | Oracle Academy, Jun 2023</div>
+        <div class="award-item">Desarrollo de Aplicaciones en Swift + POO | UNAM iOS Lab FES Acatlán, 2022</div>
+        <div class="award-item">Python Nivel Intermedio e Introductorio | UNAM FES Acatlán, 2022</div>
+        <div class="award-item">Ponente en curso "Java Básico" — Desarrollo del Pensamiento Algorítmico | UNAM FES Acatlán, May 2024</div>
+      </div>
+    </div>
+
+    <!-- IDIOMAS -->
+    <div class="section">
+      <div class="section-title">Idiomas</div>
+      <div style="max-width: 340px;">
+        <div class="lang-item">
+          <div class="lang-name">Español <span class="lang-pct">Nativo</span></div>
+          <div class="lang-bar-bg"><div class="lang-bar-fill" style="width:100%"></div></div>
+        </div>
+        <div class="lang-item">
+          <div class="lang-name">Inglés Técnico <span class="lang-pct">Intermedio (70–80%)</span></div>
+          <div class="lang-bar-bg"><div class="lang-bar-fill" style="width:75%"></div></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /cv-body -->
+
+  <div class="cv-footer">
+    <span class="cv-footer-text">José Demetrio Valencia Mota — CV Completo</span>
+    <span class="cv-footer-gold">2026</span>
+  </div>
+
+</div><!-- /perfil-completo -->
+
+
+<!-- ============================================================
+     PERFIL: DESARROLLADOR
+============================================================ -->
+<div class="profile-section" id="perfil-desarrollador">
+
+  <div class="cv-header">
+    <div class="header-top">
+      <div class="header-left">
+        <div class="cv-name">José Demetrio Valencia Mota</div>
+        <div class="cv-title">Desarrollador Full Stack · QA · Backend · Salud Digital</div>
+        <div class="cv-contact">
+          <span>jose.valencia.mota@gmail.com</span>
+          <span>5580346121</span>
+          <span>linkedin.com/in/jose-demetrio-valencia-mota</span>
+          <span>Azcapotzalco, CDMX</span>
+        </div>
+      </div>
+      <div class="header-photo">
+        <img src="img/ImagenCV.jpg" alt="José Demetrio Valencia Mota">
+      </div>
+    </div>
+  </div>
+
+  <div class="cv-summary">
+    Desarrollador Full Stack con experiencia en <strong>Salud Digital</strong> (Angular, PHP, MySQL) y backend en <strong>C# (.NET)</strong>. Especializado en integración de APIs gubernamentales, QA y arquitecturas escalables. Logro cuantificado: reducción de proceso crítico de <strong>5 minutos a 11 segundos</strong>. Experiencia como Adjunto Scrum supervisando 3 equipos de desarrollo con Jira.
+  </div>
+
+  <div class="skills-bar">
+    <strong>Stack:</strong> Angular · PHP · MySQL/MariaDB · C# (.NET) · SQL Server · API REST · WhatsApp Cloud API · Webhooks · Git · Jira · Postman · Scrum · DBeaver · XAMPP · Beekeeper Studio
+  </div>
+
+  <div class="cv-body">
+    <div class="section">
+      <div class="section-title">Experiencia Profesional</div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">BWR Soluciones Tecnológicas</div>
+          <div class="job-dates">Feb 2026 – Presente</div>
+          <span class="job-tag">Actual</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Desarrollador Full Stack Junior</div>
+          <ul class="job-bullets">
+            <li>Módulos Full Stack (<strong>Angular + PHP + MySQL/MariaDB</strong>) para <strong>MATILDE</strong> — sistema hospitalario (médicos, laboratorio, facturación, patología).</li>
+            <li>Implementé <strong>Dirty Checking</strong> para CURP/RFC: elimina peticiones redundantes y reduce costo de tokens de APIs de identidad.</li>
+            <li>Configuré <strong>WhatsApp Cloud API</strong> + webhooks dinámicos para confirmación automática de citas médicas.</li>
+            <li>Implementé <strong>RBAC dinámico</strong> (menús padre-hijo Angular) con permisos por grupo de usuario desde base de datos.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">UNAM FES Acatlán</div>
+          <div class="job-dates">Feb 2026 – May 2026</div>
+          <span class="job-tag">Scrum</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Profesor Adjunto — Metodología Scrum</div>
+          <ul class="job-bullets">
+            <li>Supervisé <strong>3 equipos Scrum</strong> (16–20 personas c/u) usando Jira. Roles: PO, Scrum Master, Developers.</li>
+            <li>Retroalimenté semanalmente a POs con cliente, requerimientos y decisiones técnicas. 3 proyectos finalizados exitosamente.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">Inteliti / Televisa Univisión</div>
+          <div class="job-dates">Feb 2025 – Sep 2025</div>
+          <span class="job-tag">QA</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Analista de Pruebas (QA)</div>
+          <ul class="job-bullets">
+            <li>UAT y gestión de incidencias en <strong>Jira (Scrum)</strong> con Consultoría Interna de Televisa Univisión.</li>
+            <li>Optimicé proceso crítico: <span class="highlight">5 minutos → 11 segundos</span>.</li>
+            <li>Creé Matriz de Casos de Prueba e informes de ejecución para sistemas de seguridad y campañas.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">UNAM FES Acatlán — DSI</div>
+          <div class="job-dates">Ene 2025 – May 2025</div>
+          <span class="job-tag">Backend</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Analista Programador</div>
+          <ul class="job-bullets">
+            <li>Dos sistemas en <strong>C# (.NET) + SQL</strong> para automatización de trámites del DEC.</li>
+            <li>Integración con <strong>Web Service RENAPO</strong> para validación de CURPs en SQL Server.</li>
+            <li>Refactorización de código heredado y optimización de algoritmos CRUD en sistemas críticos.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">Freelance</div>
+          <div class="job-dates">Sep 2019 – Nov 2019</div>
+          <span class="job-tag">Desarrollo</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Desarrollador Java — Proyecto Psicométrico</div>
+          <ul class="job-bullets">
+            <li>Aplicación de escritorio en <strong>Java Swing/AWT</strong> para automatización de test psicométrico.</li>
+            <li>Ciclo completo: requerimientos, diseño, POO, persistencia en .xlsx y entrega.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Formación Académica</div>
+      <div class="edu-grid">
+        <div class="edu-item">
+          <div class="edu-degree">Licenciatura en Matemáticas Aplicadas y Computación</div>
+          <div class="edu-school">UNAM FES Acatlán &nbsp;·&nbsp; 2021 – Presente</div>
+          <div class="edu-note">2° Lugar — Concurso de Programación Competitiva, Feb 2023</div>
+        </div>
+        <div class="edu-item">
+          <div class="edu-degree">Bachillerato Técnico en Programación</div>
+          <div class="edu-school">IPN — CECyT 9 "Juan de Dios Bátiz"</div>
+          <div class="edu-note">Acreditación CENEVAL. Base técnica en programación y sistemas.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Certificados Relevantes</div>
+      <div class="awards-list">
+        <div class="award-item">Java Fundamentals &amp; Database Foundations | Oracle Academy, Jun 2023</div>
+        <div class="award-item">Python Nivel Intermedio | UNAM FES Acatlán, 2022</div>
+        <div class="award-item">Desarrollo de Aplicaciones en Swift | UNAM iOS Lab, 2022</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cv-footer">
+    <span class="cv-footer-text">José Demetrio Valencia Mota — Perfil Desarrollador</span>
+    <span class="cv-footer-gold">2026</span>
+  </div>
+
+</div><!-- /perfil-desarrollador -->
+
+
+<!-- ============================================================
+     PERFIL: DOCENTE
+============================================================ -->
+<div class="profile-section" id="perfil-docente">
+
+  <div class="cv-header">
+    <div class="header-top">
+      <div class="header-left">
+        <div class="cv-name">José Demetrio Valencia Mota</div>
+        <div class="cv-title">Docente · Matemáticas · Programación · Metodologías Ágiles</div>
+        <div class="cv-contact">
+          <span>jose.valencia.mota@gmail.com</span>
+          <span>5580346121</span>
+          <span>linkedin.com/in/jose-demetrio-valencia-mota</span>
+          <span>Azcapotzalco, CDMX</span>
+        </div>
+      </div>
+      <div class="header-photo">
+        <img src="img/ImagenCV.jpg" alt="José Demetrio Valencia Mota">
+      </div>
+    </div>
+  </div>
+
+  <div class="cv-summary">
+    Docente con <strong>más de 6 años</strong> de experiencia formando a <strong>más de 250 estudiantes</strong> en Matemáticas, Física y Programación. Tasa de éxito del <strong>80%</strong> en admisión a primeras opciones. Experiencia como Adjunto en gestión de equipos Scrum e investigación académica en accesibilidad matemática (Braille, ISBN).
+  </div>
+
+  <div class="skills-bar">
+    <strong>Materias:</strong> Matemáticas · Física · Biología · Programación Java · Álgebra · Estadística &nbsp;|&nbsp;
+    <strong>Herramientas:</strong> Jira · Scrum · DBT (Braille) · LaTeX · R · MATLAB · GeoGebra
+  </div>
+
+  <div class="cv-body">
+    <div class="section">
+      <div class="section-title">Experiencia Docente y Académica</div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">UNAM FES Acatlán</div>
+          <div class="job-dates">Feb 2026 – May 2026</div>
+          <span class="job-tag">Actual</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Profesor Adjunto — Metodología Scrum</div>
+          <ul class="job-bullets">
+            <li>Supervisé <strong>3 equipos de desarrollo</strong> (16–20 personas c/u) bajo <strong>Scrum + Jira</strong>. Roles: PO, Scrum Master y Developers.</li>
+            <li>Retroalimenté semanalmente a los Product Owners con cliente, profesor, requerimientos y dudas técnicas durante todo el semestre.</li>
+            <li>Revisé minutas semanales de avances, stoppers y decisiones técnicas. <strong>3 proyectos finalizados exitosamente</strong> con calificaciones asentadas.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">UNAM FES Acatlán</div>
+          <div class="job-dates">Feb 2024 – Oct 2024</div>
+          <span class="job-tag">Docencia</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Instructor de Programación en Java</div>
+          <ul class="job-bullets">
+            <li>Seleccionado por la <strong>División de Matemáticas e Ingeniería</strong> para impartir "Básico de Programación en Java".</li>
+            <li>Impartí en <strong>dos semestres consecutivos</strong> (40 horas en total) por éxito del programa; POO y comunicación técnica.</li>
+            <li>Instructor del Taller de Álgebra para egresados de bachillerato UNAM.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">UNAM FES Acatlán</div>
+          <div class="job-dates">Mar 2024 – Sep 2024</div>
+          <span class="job-tag">Investigación</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Asistente de Investigación y Transcriptor en Braille</div>
+          <ul class="job-bullets">
+            <li><strong>Proyecto:</strong> "Signografía Matemática Universal" — Dr. Hugo Reyes Martínez | UNAM FES Acatlán.</li>
+            <li>Transcripción de simbología matemática a Braille usando <strong>DBT (Duxbury Braille Translator)</strong>.</li>
+            <li>Producción del folleto en formato dual (Braille + caracteres visuales); impreso, encuadernado y tramitado con <strong>registro ISBN</strong>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="job">
+        <div class="job-meta">
+          <div class="job-company">Centro de Estudios "Impulsa"</div>
+          <div class="job-dates">Mar 2017 – Mar 2020</div>
+          <span class="job-tag">Docencia</span>
+        </div>
+        <div class="job-content">
+          <div class="job-title">Instructor Académico — Matemáticas, Física y Ciencias</div>
+          <ul class="job-bullets">
+            <li>Mentor de <strong>más de 250 estudiantes</strong> de Secundaria, Preparatoria y Universidad.</li>
+            <li>Instructor en <strong>6 cursos intensivos</strong> de admisión (UNAM, IPN, Militar, COMIPEMS); grupos hasta 50 alumnos.</li>
+            <li>Materias: Matemáticas, Física, Biología, Geografía y Ética en todos los niveles.</li>
+            <li>Logro: <span class="highlight">80% de tasa de éxito</span> en ingreso a primera opción (bachillerato y universidad).</li>
+            <li>Logro: <span class="highlight">75% de alumnos en riesgo</span> regularizaron sus materias de Matemáticas.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Formación Académica y Logros</div>
+      <div class="edu-grid">
+        <div class="edu-item">
+          <div class="edu-degree">Licenciatura en Matemáticas Aplicadas y Computación</div>
+          <div class="edu-school">UNAM FES Acatlán &nbsp;·&nbsp; 2021 – Presente</div>
+          <div class="edu-note">2° Lugar — Concurso de Programación Competitiva, Feb 2023. Mentoría de estudiantes (PIMAC).</div>
+        </div>
+        <div class="edu-item">
+          <div class="edu-degree">Bachillerato Técnico en Programación</div>
+          <div class="edu-school">IPN — CECyT 9 "Juan de Dios Bátiz"</div>
+          <div class="edu-note">1er Lugar Expo Bátiz 2017. Participante 23° Concurso Nacional de Matemáticas "Pierre Fermat" (ESFM-IPN, 2019).</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Certificados</div>
+      <div class="awards-list">
+        <div class="award-item">Desarrollo de Aplicaciones en Swift + POO | UNAM iOS Lab FES Acatlán, 2022</div>
+        <div class="award-item">Python Nivel Intermedio e Introductorio | UNAM FES Acatlán, 2022</div>
+        <div class="award-item">Ponente — "Java Básico": Desarrollo del Pensamiento Algorítmico | UNAM FES Acatlán, May 2024</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cv-footer">
+    <span class="cv-footer-text">José Demetrio Valencia Mota — Perfil Docente</span>
+    <span class="cv-footer-gold">2026</span>
+  </div>
+
+</div><!-- /perfil-docente -->
+
+</div><!-- /cv -->
+</div><!-- /page-wrap -->
+
+<script src="script.js"></script>
+</body>
+</html>

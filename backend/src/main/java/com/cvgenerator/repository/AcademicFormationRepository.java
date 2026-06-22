@@ -1,0 +1,1 @@
+package com.cvgenerator.repository; import com.cvgenerator.entity.AcademicFormation; import org.springframework.data.jpa.repository.JpaRepository; public interface AcademicFormationRepository extends JpaRepository<AcademicFormation, Long> {}  
