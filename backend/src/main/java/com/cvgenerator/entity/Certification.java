@@ -32,4 +32,7 @@ public class Certification {
 
     @Column(name = "date", nullable = false)
     private String date;
+
+    @Column(name = "include_in_cv", nullable = false)
+    private boolean includeInCv = true;
 }

@@ -1,10 +1,15 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { useCvStore, SummaryItem, CvStore } from "../../store/useCvStore";
+import { useState } from "react";
+import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { useCvStore, type CvStore } from "../../store/useCvStore";
 import { useAuthStore } from "../../store/useAuthStore";
+import { useToast } from "@/hooks/use-toast";
 import TagSelector from "./TagSelector";
 import { RichTextEditor } from "./RichTextEditor";
+import { PeriodFields } from "./PeriodFields";
+import { SkillGroupsEditor } from "./SkillGroupsEditor";
+import { LANGUAGE_LEVELS, STUDY_STATUSES, formatPeriod, sortExperiences, sortLanguages } from "@/lib/cv-fields";
 import {
   Select,
   SelectContent,
@@ -13,10 +18,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-const MONTHS = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
-const currentYear = new Date().getFullYear();
-const YEARS = Array.from({ length: currentYear - 1920 + 1 }, (_, i) => (currentYear - i).toString());
-
 export default function Editor() {
     const data = useCvStore((state: CvStore) => state.data);
     const updateHeader = useCvStore((state: CvStore) => state.updateHeader);
@@ -24,11 +25,9 @@ export default function Editor() {
     const addSummary = useCvStore((state: CvStore) => state.addSummary);
     const updateSummary = useCvStore((state: CvStore) => state.updateSummary);
     const removeSummary = useCvStore((state: CvStore) => state.removeSummary);
-    const setActiveSummary = useCvStore((state: CvStore) => state.setActiveSummary);
     const availableTags = useCvStore((state: CvStore) => state.tags);
-
-    const updateSkills = useCvStore((state: CvStore) => state.updateSkills);
-
+    const exportTags = useCvStore((state) => state.exportTags);
+    const setExportTags = useCvStore((state) => state.setExportTags);
     const updateExperience = useCvStore((state: CvStore) => state.updateExperience);
     const removeExperience = useCvStore((state: CvStore) => state.removeExperience);
     const addExperience = useCvStore((state: CvStore) => state.addExperience);
@@ -46,43 +45,55 @@ export default function Editor() {
     const addLanguage = useCvStore((state: CvStore) => state.addLanguage);
 
     const [openSection, setOpenSection] = useState<string>("Perfil");
+    const [summaryPending, setSummaryPending] = useState(false);
 
     const token = useAuthStore((state) => state.token);
-    const saveMyCV = useCvStore((state: CvStore) => state.saveMyCV);
-    const isHydrating = useCvStore((state: CvStore) => state.isHydrating);
-    const isInitialMount = useRef(true);
+    const saveSummary = useCvStore((state) => state.saveSummary);
+    const deleteSummary = useCvStore((state) => state.deleteSummaryApi);
+    const { toast } = useToast();
 
-    useEffect(() => {
-        if (isHydrating || isInitialMount.current) {
-            if (!isHydrating) isInitialMount.current = false;
-            return;
-        }
-
-        const timeoutId = setTimeout(() => {
-            if (token) {
-                saveMyCV(token);
+    const persistSummary = async (action: (token: string) => Promise<boolean>, successMessage: string) => {
+        if (!token || summaryPending) return;
+        setSummaryPending(true);
+        try {
+            if (await action(token)) {
+                toast({ title: successMessage });
+            } else {
+                toast({ title: "No se pudo guardar el cambio en el resumen", variant: "destructive" });
             }
-        }, 1500);
-
-        return () => clearTimeout(timeoutId);
-    }, [data, token, saveMyCV, isHydrating]);
+        } finally {
+            setSummaryPending(false);
+        }
+    };
 
     return (
-        <div className="h-full flex flex-col bg-surface overflow-y-auto custom-scrollbar border-r border-surface-container-highest">
-            <div className="p-6">
-                <h2 className="text-xl font-headline font-bold text-primary mb-6">Editor de Contenido</h2>
+        <div className="custom-scrollbar flex h-full flex-col overflow-y-auto bg-surface md:border-r md:border-border">
+            <div className="p-4 lg:p-6">
+                <h2 className="mb-5 font-editorial text-3xl font-normal tracking-tight text-on-surface">Editor de contenido</h2>
+
+                <section className="mb-6 space-y-2">
+                    <h3 className="text-sm font-bold text-on-surface">Filtrar CV por etiquetas</h3>
+                    <p className="text-xs text-on-surface-variant">
+                        Aplica a la vista previa y al PDF. Sin selección se usa el perfil completo.
+                    </p>
+                    <TagSelector selectedTags={exportTags} onChange={setExportTags} label="Etiquetas del CV" />
+                    {exportTags.length > 0 && (
+                        <button type="button" onClick={() => setExportTags([])} className="text-xs font-bold text-primary hover:underline">
+                            Quitar filtros
+                        </button>
+                    )}
+                </section>
 
                 <div className="space-y-4">
                     {/* Perfil */}
                     <div className="border border-surface-container-highest rounded-lg overflow-hidden bg-surface-container-lowest">
                         <button
+                            type="button" aria-expanded={openSection === "Perfil"}
                             onClick={() => setOpenSection(openSection === "Perfil" ? "" : "Perfil")}
                             className="w-full flex justify-between items-center p-4 bg-surface-container hover:bg-surface-container-high transition-colors"
                         >
                             <span className="font-bold font-display text-on-surface">Datos Personales</span>
-                            <span className="material-symbols-outlined text-on-surface-variant transition-transform duration-200" style={{ transform: openSection === "Perfil" ? "rotate(180deg)" : "rotate(0deg)" }}>
-                                expand_more
-                            </span>
+                            <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-on-surface-variant transition-transform" style={{ transform: openSection === "Perfil" ? "rotate(180deg)" : undefined }} />
                         </button>
                         {openSection === "Perfil" && (
                             <div className="p-4 space-y-4">
@@ -127,11 +138,20 @@ export default function Editor() {
                                         <label className="block text-xs font-label uppercase text-on-surface-variant">LinkedIn</label>
                                         <input
                                             type="text"
+                                            aria-label="URL de LinkedIn"
+                                            inputMode="url"
+                                            maxLength={255}
                                             value={data.header.linkedin}
                                             onChange={(e) => updateHeader("linkedin", e.target.value)}
                                             className="w-full bg-surface-container-highest border-none rounded-md px-3 py-2 text-sm text-on-surface focus:ring-1 focus:ring-primary"
                                         />
                                     </div>
+                                    <label className="block space-y-2 text-xs font-label uppercase text-on-surface-variant">
+                                        URL de Git
+                                        <input type="text" inputMode="url" maxLength={255} value={data.header.gitUrl ?? ""}
+                                            onChange={(event) => updateHeader("gitUrl", event.target.value)}
+                                            className="w-full rounded-md border-none bg-surface-container-highest px-3 py-2 text-sm normal-case text-on-surface focus:ring-1 focus:ring-primary" />
+                                    </label>
                                     <div className="space-y-2">
                                         <label className="block text-xs font-label uppercase text-on-surface-variant">Ubicación</label>
                                         <input
@@ -142,18 +162,6 @@ export default function Editor() {
                                         />
                                     </div>
                                 </div>
-                                {data.templateType === 'ORIGINAL' && (
-                                    <div className="space-y-2">
-                                        <label className="block text-xs font-label uppercase text-on-surface-variant">Foto de Perfil (URL)</label>
-                                        <input
-                                            type="text"
-                                            value={data.header.photoUrl}
-                                            onChange={(e) => updateHeader("photoUrl", e.target.value)}
-                                            placeholder="https://ejemplo.com/mifoto.jpg"
-                                            className="w-full bg-surface-container-highest border-none rounded-md px-3 py-2 text-sm text-on-surface focus:ring-1 focus:ring-primary"
-                                        />
-                                    </div>
-                                )}
                             </div>
                         )}
                     </div>
@@ -161,17 +169,16 @@ export default function Editor() {
                     {/* Resumen */}
                     <div className="border border-surface-container-highest rounded-lg overflow-hidden bg-surface-container-lowest">
                         <button
+                            type="button" aria-expanded={openSection === "Resumen"}
                             onClick={() => setOpenSection(openSection === "Resumen" ? "" : "Resumen")}
                             className="w-full flex justify-between items-center p-4 bg-surface-container hover:bg-surface-container-high transition-colors"
                         >
                             <span className="font-bold font-display text-on-surface">Resumen Profesional</span>
-                            <span className="material-symbols-outlined text-on-surface-variant transition-transform duration-200" style={{ transform: openSection === "Resumen" ? "rotate(180deg)" : "rotate(0deg)" }}>
-                                expand_more
-                            </span>
+                            <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-on-surface-variant transition-transform" style={{ transform: openSection === "Resumen" ? "rotate(180deg)" : undefined }} />
                         </button>
                         {openSection === "Resumen" && (
                             <div className="p-4 space-y-6">
-                                {summaries.map((sum: any) => (
+                                {summaries.map((sum) => (
                                     <div key={sum.id} className={`p-4 rounded-md space-y-4 relative group border-l-4 ${sum.isActive ? 'bg-surface-container-high border-primary' : 'bg-surface-container border-outline'}`}>
                                         <div className="flex justify-between items-center">
                                             <div className="flex items-center gap-2">
@@ -180,12 +187,23 @@ export default function Editor() {
                                             </div>
                                             <div className="flex gap-2">
                                                 {!sum.isActive && (
-                                                    <button onClick={() => setActiveSummary(sum.id)} className="text-xs text-primary hover:underline font-bold">
+                                                    <button
+                                                        type="button"
+                                                        disabled={summaryPending}
+                                                        onClick={() => persistSummary((token) => saveSummary(token, { ...sum, isActive: true }), "Resumen activado")}
+                                                        className="text-xs text-primary hover:underline font-bold disabled:opacity-50"
+                                                    >
                                                         Activar
                                                     </button>
                                                 )}
-                                                <button onClick={() => removeSummary(sum.id)} className="text-on-surface-variant hover:text-error transition-colors">
-                                                    <span className="material-symbols-outlined text-sm">delete</span>
+                                                <button
+                                                    type="button"
+                                                    disabled={summaryPending}
+                                                    aria-label="Eliminar resumen"
+                                                    onClick={() => sum.id < 0 ? removeSummary(sum.id) : persistSummary((token) => deleteSummary(token, sum.id), "Resumen eliminado")}
+                                                    className="text-on-surface-variant hover:text-error transition-colors disabled:opacity-50"
+                                                >
+                                                    <Trash2 size={16} aria-hidden="true" />
                                                 </button>
                                             </div>
                                         </div>
@@ -196,17 +214,24 @@ export default function Editor() {
                                         <div className="space-y-2">
                                             <label className="block text-xs font-label uppercase text-on-surface-variant">Etiquetas</label>
                                             <TagSelector 
-                                                selectedTags={sum.tags?.map((t: any) => t.name) || []} 
-                                                onChange={(newTags) => {
-                                                    const newTagItems = newTags.map(name => availableTags.find((t: any) => t.name === name)).filter(Boolean);
-                                                    updateSummary(sum.id, { tags: newTagItems as any });
-                                                }}
+                                                selectedTags={sum.tags.map((tag) => tag.name)}
+                                                onChange={(newTags) => updateSummary(sum.id, {
+                                                    tags: availableTags.filter((tag) => newTags.includes(tag.name)),
+                                                })}
                                             />
                                         </div>
+                                        <button
+                                            type="button"
+                                            disabled={summaryPending}
+                                            onClick={() => persistSummary((token) => saveSummary(token, sum), "Resumen guardado")}
+                                            className="text-xs font-bold text-primary hover:underline disabled:opacity-50"
+                                        >
+                                            Guardar resumen
+                                        </button>
                                     </div>
                                 ))}
                                 <button onClick={() => addSummary({ id: -Date.now(), content: "", isActive: summaries.length === 0, tags: [] })} className="w-full py-2 bg-surface-container-highest hover:bg-primary hover:text-on-primary transition-colors text-sm font-bold rounded-md flex items-center justify-center gap-2">
-                                    <span className="material-symbols-outlined text-sm">add</span>
+                                    <Plus size={16} aria-hidden="true" />
                                     Agregar Resumen
                                 </button>
                             </div>
@@ -216,127 +241,85 @@ export default function Editor() {
                     {/* Experiencia */}
                     <div className="border border-surface-container-highest rounded-lg overflow-hidden bg-surface-container-lowest">
                         <button
+                            type="button" aria-expanded={openSection === "Experiencia"}
                             onClick={() => setOpenSection(openSection === "Experiencia" ? "" : "Experiencia")}
                             className="w-full flex justify-between items-center p-4 bg-surface-container hover:bg-surface-container-high transition-colors"
                         >
                             <span className="font-bold font-display text-on-surface">Experiencia Laboral</span>
-                            <span className="material-symbols-outlined text-on-surface-variant transition-transform duration-200" style={{ transform: openSection === "Experiencia" ? "rotate(180deg)" : "rotate(0deg)" }}>
-                                expand_more
-                            </span>
+                            <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-on-surface-variant transition-transform" style={{ transform: openSection === "Experiencia" ? "rotate(180deg)" : undefined }} />
                         </button>
                         {openSection === "Experiencia" && (
                             <div className="p-4 space-y-6">
-                                {data.experience.map((exp: any) => (
-                                    <div key={exp.id} className="p-4 bg-surface-container rounded-md border-l-2 border-primary space-y-4 relative group">
-                                        <button onClick={() => removeExperience(exp.id)} className="absolute top-2 right-2 text-on-surface-variant hover:text-error opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <span className="material-symbols-outlined text-sm">delete</span>
-                                        </button>
-                                        <div className="grid grid-cols-2 gap-4">
+                                {sortExperiences(data.experience).map((exp) => (
+                                    <details key={exp.editorKey ?? exp.id} open className="group rounded-md border-l-2 border-primary bg-surface-container">
+                                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-md px-4 py-3 text-on-surface hover:bg-surface-container-high focus-visible:outline focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                                            <span className="min-w-0 break-words">
+                                                <span className="block text-sm font-bold">{exp.company || "Empresa sin nombre"}</span>
+                                                {exp.title && <span className="block text-sm">{exp.title}</span>}
+                                                <span className="block text-xs text-on-surface-variant">{formatPeriod(exp, exp.isCurrent)}</span>
+                                            </span>
+                                            <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-on-surface-variant transition-transform group-open:rotate-180" />
+                                        </summary>
+                                        <div className="space-y-4 border-t border-surface-container-highest p-4">
+                                            <div className="flex justify-end">
+                                                <button type="button" aria-label="Eliminar experiencia" onClick={() => removeExperience(exp.id)}
+                                                    className="text-on-surface-variant hover:text-error">
+                                                    <Trash2 size={16} aria-hidden="true" />
+                                                </button>
+                                            </div>
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="col-span-2 space-y-2">
+                                                    <label className="block text-xs font-label uppercase text-on-surface-variant">Empresa</label>
+                                                    <input
+                                                        type="text"
+                                                        aria-label="Empresa"
+                                                        value={exp.company}
+                                                        onChange={(e) => updateExperience(exp.id, { company: e.target.value })}
+                                                        className="w-full bg-surface-container-highest border-none rounded-md px-3 py-2 text-sm text-on-surface focus:ring-1 focus:ring-primary"
+                                                    />
+                                                </div>
+                                                <div className="col-span-2">
+                                                    <PeriodFields period={exp} hideEnd={exp.isCurrent}
+                                                        onChange={(period) => updateExperience(exp.id, period)}>
+                                                        <label className="inline-flex items-center gap-2 text-xs text-on-surface">
+                                                            <input type="checkbox" checked={exp.isCurrent}
+                                                                onChange={(event) => updateExperience(exp.id, { isCurrent: event.target.checked })} />
+                                                            Trabajo actual
+                                                        </label>
+                                                    </PeriodFields>
+                                                </div>
+                                            </div>
                                             <div className="space-y-2">
-                                                <label className="block text-xs font-label uppercase text-on-surface-variant">Empresa</label>
+                                                <label className="block text-xs font-label uppercase text-on-surface-variant">Título / Puesto</label>
                                                 <input
                                                     type="text"
-                                                    value={exp.company}
-                                                    onChange={(e) => updateExperience(exp.id, { company: e.target.value })}
+                                                    aria-label="Título o puesto"
+                                                    value={exp.title}
+                                                    onChange={(e) => updateExperience(exp.id, { title: e.target.value })}
                                                     className="w-full bg-surface-container-highest border-none rounded-md px-3 py-2 text-sm text-on-surface focus:ring-1 focus:ring-primary"
                                                 />
                                             </div>
-                                            <div className="col-span-2 space-y-4">
-                                                <div className="grid grid-cols-2 gap-4">
-                                                    <div className="space-y-2">
-                                                        <label className="block text-xs font-label uppercase text-on-surface-variant">Fecha de Inicio</label>
-                                                        <div className="flex gap-2">
-                                                            <Select value={exp.startMonth} onValueChange={(val) => updateExperience(exp.id, { startMonth: val })}>
-                                                                <SelectTrigger className="w-1/2 bg-surface-container-highest border-none">
-                                                                    <SelectValue placeholder="Mes" />
-                                                                </SelectTrigger>
-                                                                <SelectContent>
-                                                                    {MONTHS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                                                                </SelectContent>
-                                                            </Select>
-                                                            <Select value={exp.startYear} onValueChange={(val) => updateExperience(exp.id, { startYear: val })}>
-                                                                <SelectTrigger className="w-1/2 bg-surface-container-highest border-none">
-                                                                    <SelectValue placeholder="Año" />
-                                                                </SelectTrigger>
-                                                                <SelectContent>
-                                                                    {YEARS.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
-                                                                </SelectContent>
-                                                            </Select>
-                                                        </div>
-                                                    </div>
-                                                    
-                                                    <div className="space-y-2">
-                                                        <div className="flex items-center justify-between">
-                                                            <label className="block text-xs font-label uppercase text-on-surface-variant">Fecha de Fin</label>
-                                                            <label className="flex items-center gap-2 text-xs text-on-surface cursor-pointer">
-                                                                <input 
-                                                                    type="checkbox" 
-                                                                    checked={exp.isCurrent} 
-                                                                    onChange={(e) => updateExperience(exp.id, { isCurrent: e.target.checked, endMonth: "", endYear: "" })}
-                                                                    className="w-4 h-4 rounded text-primary focus:ring-primary border-surface-container-highest"
-                                                                />
-                                                                Trabajo actual
-                                                            </label>
-                                                        </div>
-                                                        {!exp.isCurrent && (
-                                                            <div className="flex gap-2">
-                                                                <Select value={exp.endMonth} onValueChange={(val) => updateExperience(exp.id, { endMonth: val })}>
-                                                                    <SelectTrigger className="w-1/2 bg-surface-container-highest border-none">
-                                                                        <SelectValue placeholder="Mes" />
-                                                                    </SelectTrigger>
-                                                                    <SelectContent>
-                                                                        {MONTHS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                                                                    </SelectContent>
-                                                                </Select>
-                                                                <Select value={exp.endYear} onValueChange={(val) => updateExperience(exp.id, { endYear: val })}>
-                                                                    <SelectTrigger className="w-1/2 bg-surface-container-highest border-none">
-                                                                        <SelectValue placeholder="Año" />
-                                                                    </SelectTrigger>
-                                                                    <SelectContent>
-                                                                        {YEARS.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
-                                                                    </SelectContent>
-                                                                </Select>
-                                                            </div>
-                                                        )}
-                                                        {!exp.isCurrent && exp.startYear && exp.endYear && (
-                                                            (parseInt(exp.endYear) < parseInt(exp.startYear) || 
-                                                            (exp.endYear === exp.startYear && MONTHS.indexOf(exp.endMonth) < MONTHS.indexOf(exp.startMonth))) && (
-                                                                <p className="text-xs text-error mt-1 font-bold">La fecha de fin no puede ser anterior a la de inicio.</p>
-                                                            )
-                                                        )}
-                                                    </div>
-                                                </div>
+
+                                            <div className="space-y-2">
+                                                <label className="block text-xs font-label uppercase text-on-surface-variant">Etiquetas</label>
+                                                <TagSelector
+                                                    selectedTags={exp.tags || []}
+                                                    onChange={(tags) => updateExperience(exp.id, { tags })}
+                                                />
+                                            </div>
+
+                                            <div className="space-y-2">
+                                                <label className="block text-xs font-label uppercase text-on-surface-variant">Descripción (Logros y responsabilidades)</label>
+                                                <RichTextEditor
+                                                    value={exp.description}
+                                                    onChange={(val) => updateExperience(exp.id, { description: val })}
+                                                />
                                             </div>
                                         </div>
-                                        <div className="space-y-2">
-                                            <label className="block text-xs font-label uppercase text-on-surface-variant">Título / Puesto</label>
-                                            <input
-                                                type="text"
-                                                value={exp.title}
-                                                onChange={(e) => updateExperience(exp.id, { title: e.target.value })}
-                                                className="w-full bg-surface-container-highest border-none rounded-md px-3 py-2 text-sm text-on-surface focus:ring-1 focus:ring-primary"
-                                            />
-                                        </div>
-
-                                        <div className="space-y-2">
-                                            <label className="block text-xs font-label uppercase text-on-surface-variant">Etiquetas</label>
-                                            <TagSelector 
-                                                selectedTags={exp.tags || []} 
-                                                onChange={(tags) => updateExperience(exp.id, { tags })} 
-                                            />
-                                        </div>
-
-                                        <div className="space-y-2">
-                                            <label className="block text-xs font-label uppercase text-on-surface-variant">Descripción (Logros y responsabilidades)</label>
-                                            <RichTextEditor
-                                                value={exp.description}
-                                                onChange={(val) => updateExperience(exp.id, { description: val })}
-                                            />
-                                        </div>
-                                    </div>
+                                    </details>
                                 ))}
                                 <button onClick={() => addExperience({ id: `exp-${Date.now()}`, company: "", startMonth: "", startYear: "", endMonth: "", endYear: "", isCurrent: false, title: "", description: "", tags: [] })} className="w-full py-2 bg-surface-container-highest hover:bg-primary hover:text-on-primary transition-colors text-sm font-bold rounded-md flex items-center justify-center gap-2">
-                                    <span className="material-symbols-outlined text-sm">add</span>
+                                    <Plus size={16} aria-hidden="true" />
                                     Agregar Experiencia
                                 </button>
                             </div>
@@ -346,59 +329,74 @@ export default function Editor() {
                     {/* Educación */}
                     <div className="border border-surface-container-highest rounded-lg overflow-hidden bg-surface-container-lowest">
                         <button
+                            type="button" aria-expanded={openSection === "Educación"}
                             onClick={() => setOpenSection(openSection === "Educación" ? "" : "Educación")}
                             className="w-full flex justify-between items-center p-4 bg-surface-container hover:bg-surface-container-high transition-colors"
                         >
                             <span className="font-bold font-display text-on-surface">Formación Académica</span>
-                            <span className="material-symbols-outlined text-on-surface-variant transition-transform duration-200" style={{ transform: openSection === "Educación" ? "rotate(180deg)" : "rotate(0deg)" }}>
-                                expand_more
-                            </span>
+                            <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-on-surface-variant transition-transform" style={{ transform: openSection === "Educación" ? "rotate(180deg)" : undefined }} />
                         </button>
                         {openSection === "Educación" && (
                             <div className="p-4 space-y-6">
-                                {data.education.map((edu: any) => (
+                                {data.education.map((edu) => (
                                     <div key={edu.id} className="p-4 bg-surface-container rounded-md border-l-2 border-primary space-y-4 relative group">
-                                        <button onClick={() => removeEducation(edu.id)} className="absolute top-2 right-2 text-on-surface-variant hover:text-error opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <span className="material-symbols-outlined text-sm">delete</span>
+                                        <button type="button" aria-label="Eliminar formación académica" onClick={() => removeEducation(edu.id)} className="absolute top-2 right-2 text-on-surface-variant hover:text-error transition-opacity focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100">
+                                            <Trash2 size={16} aria-hidden="true" />
                                         </button>
                                         <div className="space-y-2">
                                             <label className="block text-xs font-label uppercase text-on-surface-variant">Grado / Título</label>
                                             <input
                                                 type="text"
+                                                aria-label="Grado o título"
                                                 value={edu.degree}
                                                 onChange={(e) => updateEducation(edu.id, { degree: e.target.value })}
                                                 className="w-full bg-surface-container-highest border-none rounded-md px-3 py-2 text-sm text-on-surface focus:ring-1 focus:ring-primary"
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <label className="block text-xs font-label uppercase text-on-surface-variant">Institución y Fechas</label>
+                                            <label className="block text-xs font-label uppercase text-on-surface-variant">Institución</label>
                                             <input
                                                 type="text"
+                                                aria-label="Institución"
                                                 value={edu.school}
                                                 onChange={(e) => updateEducation(edu.id, { school: e.target.value })}
                                                 className="w-full bg-surface-container-highest border-none rounded-md px-3 py-2 text-sm text-on-surface focus:ring-1 focus:ring-primary"
                                             />
                                         </div>
                                         <div className="space-y-2">
+                                            <label className="block text-xs uppercase text-on-surface-variant">Estado de los estudios</label>
+                                            <Select value={edu.status || "UNSPECIFIED"} onValueChange={(status) =>
+                                                updateEducation(edu.id, { status: status === "UNSPECIFIED" ? "" : status })}>
+                                                <SelectTrigger aria-label="Estado de los estudios" className="border-none bg-surface-container-highest">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="UNSPECIFIED">Sin especificar</SelectItem>
+                                                    {STUDY_STATUSES.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <PeriodFields period={edu} hideEnd={edu.status === "CURRENT" || edu.status === "PAUSED"}
+                                            onChange={(period) => updateEducation(edu.id, period)} />
+                                        <div className="space-y-2">
                                             <label className="block text-xs font-label uppercase text-on-surface-variant">Nota / Descripción Adicional</label>
                                             <textarea
                                                 rows={2}
+                                                aria-label="Nota académica"
                                                 value={edu.note}
                                                 onChange={(e) => updateEducation(edu.id, { note: e.target.value })}
                                                 className="w-full bg-surface-container-highest border-none rounded-md px-3 py-2 text-sm text-on-surface focus:ring-1 focus:ring-primary"
                                             />
                                         </div>
-                                        <div className="space-y-2">
-                                            <label className="block text-xs font-label uppercase text-on-surface-variant">Etiquetas</label>
-                                            <TagSelector 
-                                                selectedTags={edu.tags || []} 
-                                                onChange={(tags) => updateEducation(edu.id, { tags })} 
-                                            />
-                                        </div>
+                                        <label className="flex items-center gap-2 text-sm text-on-surface">
+                                            <input type="checkbox" checked={edu.includeInCv !== false}
+                                                onChange={(event) => updateEducation(edu.id, { includeInCv: event.target.checked })} />
+                                            Mostrar formación en el CV
+                                        </label>
                                     </div>
                                 ))}
                                 <button onClick={() => addEducation({ id: `edu-${Date.now()}`, degree: "", school: "", note: "" })} className="w-full py-2 bg-surface-container-highest hover:bg-primary hover:text-on-primary transition-colors text-sm font-bold rounded-md flex items-center justify-center gap-2">
-                                    <span className="material-symbols-outlined text-sm">add</span>
+                                    <Plus size={16} aria-hidden="true" />
                                     Agregar Educación
                                 </button>
                             </div>
@@ -408,25 +406,25 @@ export default function Editor() {
                     {/* Certificaciones */}
                     <div className="border border-surface-container-highest rounded-lg overflow-hidden bg-surface-container-lowest">
                         <button
+                            type="button" aria-expanded={openSection === "Certificaciones"}
                             onClick={() => setOpenSection(openSection === "Certificaciones" ? "" : "Certificaciones")}
                             className="w-full flex justify-between items-center p-4 bg-surface-container hover:bg-surface-container-high transition-colors"
                         >
                             <span className="font-bold font-display text-on-surface">Certificaciones</span>
-                            <span className="material-symbols-outlined text-on-surface-variant transition-transform duration-200" style={{ transform: openSection === "Certificaciones" ? "rotate(180deg)" : "rotate(0deg)" }}>
-                                expand_more
-                            </span>
+                            <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-on-surface-variant transition-transform" style={{ transform: openSection === "Certificaciones" ? "rotate(180deg)" : undefined }} />
                         </button>
                         {openSection === "Certificaciones" && (
                             <div className="p-4 space-y-6">
-                                {data.certifications.map((cert: any) => (
+                                {data.certifications.map((cert) => (
                                     <div key={cert.id} className="p-4 bg-surface-container rounded-md border-l-2 border-primary space-y-4 relative group">
-                                        <button onClick={() => removeCertification(cert.id)} className="absolute top-2 right-2 text-on-surface-variant hover:text-error opacity-0 group-hover:opacity-100 transition-opacity">
-                                            <span className="material-symbols-outlined text-sm">delete</span>
+                                        <button type="button" aria-label="Eliminar certificación" onClick={() => removeCertification(cert.id)} className="absolute top-2 right-2 text-on-surface-variant hover:text-error transition-opacity focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100">
+                                            <Trash2 size={16} aria-hidden="true" />
                                         </button>
                                         <div className="space-y-2">
                                             <label className="block text-xs font-label uppercase text-on-surface-variant">Nombre de Certificación</label>
                                             <input
                                                 type="text"
+                                                aria-label="Nombre de certificación"
                                                 value={cert.title}
                                                 onChange={(e) => updateCertification(cert.id, { title: e.target.value })}
                                                 className="w-full bg-surface-container-highest border-none rounded-md px-3 py-2 text-sm text-on-surface focus:ring-1 focus:ring-primary"
@@ -452,10 +450,15 @@ export default function Editor() {
                                                 />
                                             </div>
                                         </div>
+                                        <label className="flex items-center gap-2 text-sm text-on-surface">
+                                            <input type="checkbox" checked={cert.includeInCv !== false}
+                                                onChange={(event) => updateCertification(cert.id, { includeInCv: event.target.checked })} />
+                                            Mostrar certificación en el CV
+                                        </label>
                                     </div>
                                 ))}
                                 <button onClick={() => addCertification({ id: `cert-${Date.now()}`, title: "", issuer: "", date: "" })} className="w-full py-2 bg-surface-container-highest hover:bg-primary hover:text-on-primary transition-colors text-sm font-bold rounded-md flex items-center justify-center gap-2">
-                                    <span className="material-symbols-outlined text-sm">add</span>
+                                    <Plus size={16} aria-hidden="true" />
                                     Agregar Certificación
                                 </button>
                             </div>
@@ -465,26 +468,26 @@ export default function Editor() {
                     {/* Idiomas */}
                     <div className="border border-surface-container-highest rounded-lg overflow-hidden bg-surface-container-lowest">
                         <button
+                            type="button" aria-expanded={openSection === "Idiomas"}
                             onClick={() => setOpenSection(openSection === "Idiomas" ? "" : "Idiomas")}
                             className="w-full flex justify-between items-center p-4 bg-surface-container hover:bg-surface-container-high transition-colors"
                         >
                             <span className="font-bold font-display text-on-surface">Idiomas</span>
-                            <span className="material-symbols-outlined text-on-surface-variant transition-transform duration-200" style={{ transform: openSection === "Idiomas" ? "rotate(180deg)" : "rotate(0deg)" }}>
-                                expand_more
-                            </span>
+                            <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-on-surface-variant transition-transform" style={{ transform: openSection === "Idiomas" ? "rotate(180deg)" : undefined }} />
                         </button>
                         {openSection === "Idiomas" && (
                             <div className="p-4 space-y-6">
-                                {data.languages.map((lang: any) => (
+                                {sortLanguages(data.languages).map((lang) => (
                                     <div key={lang.id} className="p-4 bg-surface-container rounded-md border-l-2 border-primary space-y-4 relative group">
-                                        <button onClick={() => removeLanguage(lang.id)} className="absolute top-2 right-2 text-on-surface-variant hover:text-error opacity-0 group-hover:opacity-100 transition-opacity z-10">
-                                            <span className="material-symbols-outlined text-sm">delete</span>
+                                        <button type="button" aria-label="Eliminar idioma" onClick={() => removeLanguage(lang.id)} className="absolute top-2 right-2 text-on-surface-variant hover:text-error transition-opacity focus-visible:opacity-100 lg:opacity-0 lg:group-hover:opacity-100 z-10">
+                                            <Trash2 size={16} aria-hidden="true" />
                                         </button>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-2">
                                                 <label className="block text-xs font-label uppercase text-on-surface-variant">Idioma</label>
                                                 <input
                                                     type="text"
+                                                    aria-label="Idioma"
                                                     value={lang.name}
                                                     onChange={(e) => updateLanguage(lang.id, { name: e.target.value })}
                                                     className="w-full bg-surface-container-highest border-none rounded-md px-3 py-2 text-sm text-on-surface focus:ring-1 focus:ring-primary"
@@ -492,18 +495,15 @@ export default function Editor() {
                                             </div>
                                             <div className="space-y-2">
                                                 <label className="block text-xs font-label uppercase text-on-surface-variant">Nivel</label>
-                                                <Select value={lang.level} onValueChange={(value) => updateLanguage(lang.id, { level: value })}>
-                                                    <SelectTrigger className="w-full bg-surface-container-highest border-none rounded-md">
+                                                <Select value={lang.level} onValueChange={(level) => {
+                                                    const selected = LANGUAGE_LEVELS.find(({ value }) => value === level);
+                                                    if (selected) updateLanguage(lang.id, { level, percentage: selected.percentage });
+                                                }}>
+                                                    <SelectTrigger aria-label="Nivel de idioma" className="border-none bg-surface-container-highest">
                                                         <SelectValue placeholder="Selecciona un nivel" />
                                                     </SelectTrigger>
                                                     <SelectContent>
-                                                        <SelectItem value="Nativo">Nativo</SelectItem>
-                                                        <SelectItem value="A1">A1 (Básico)</SelectItem>
-                                                        <SelectItem value="A2">A2 (Pre-intermedio)</SelectItem>
-                                                        <SelectItem value="B1">B1 (Intermedio)</SelectItem>
-                                                        <SelectItem value="B2">B2 (Intermedio Alto)</SelectItem>
-                                                        <SelectItem value="C1">C1 (Avanzado)</SelectItem>
-                                                        <SelectItem value="C2">C2 (Maestría)</SelectItem>
+                                                        {LANGUAGE_LEVELS.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
                                                     </SelectContent>
                                                 </Select>
                                             </div>
@@ -511,7 +511,7 @@ export default function Editor() {
                                     </div>
                                 ))}
                                 <button onClick={() => addLanguage({ id: `lang-${Date.now()}`, name: "", level: "B1", percentage: 50 })} className="w-full py-2 bg-surface-container-highest hover:bg-primary hover:text-on-primary transition-colors text-sm font-bold rounded-md flex items-center justify-center gap-2">
-                                    <span className="material-symbols-outlined text-sm">add</span>
+                                    <Plus size={16} aria-hidden="true" />
                                     Agregar Idioma
                                 </button>
                             </div>
@@ -521,64 +521,14 @@ export default function Editor() {
                     {/* Habilidades (Skills) */}
                     <div className="border border-surface-container-highest rounded-lg overflow-hidden bg-surface-container-lowest">
                         <button
+                            type="button" aria-expanded={openSection === "Habilidades"}
                             onClick={() => setOpenSection(openSection === "Habilidades" ? "" : "Habilidades")}
                             className="w-full flex justify-between items-center p-4 bg-surface-container hover:bg-surface-container-high transition-colors"
                         >
                             <span className="font-bold font-display text-on-surface">Habilidades Técnicas</span>
-                            <span className="material-symbols-outlined text-on-surface-variant transition-transform duration-200" style={{ transform: openSection === "Habilidades" ? "rotate(180deg)" : "rotate(0deg)" }}>
-                                expand_more
-                            </span>
+                            <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-on-surface-variant transition-transform" style={{ transform: openSection === "Habilidades" ? "rotate(180deg)" : undefined }} />
                         </button>
-                        {openSection === "Habilidades" && (
-                            <div className="p-4 space-y-4">
-                                <div className="space-y-2">
-                                    <label className="block text-xs font-label uppercase text-on-surface-variant">Lenguajes</label>
-                                    <input
-                                        type="text"
-                                        value={data.skills.languages}
-                                        onChange={(e) => updateSkills("languages", e.target.value)}
-                                        className="w-full bg-surface-container-highest border-none rounded-md px-3 py-2 text-sm text-on-surface focus:ring-1 focus:ring-primary"
-                                        placeholder="Java, Python, JS..."
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="block text-xs font-label uppercase text-on-surface-variant">Bases de Datos</label>
-                                    <input
-                                        type="text"
-                                        value={data.skills.databases}
-                                        onChange={(e) => updateSkills("databases", e.target.value)}
-                                        className="w-full bg-surface-container-highest border-none rounded-md px-3 py-2 text-sm text-on-surface focus:ring-1 focus:ring-primary"
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="block text-xs font-label uppercase text-on-surface-variant">Tecnologías & Frameworks</label>
-                                    <input
-                                        type="text"
-                                        value={data.skills.technologies}
-                                        onChange={(e) => updateSkills("technologies", e.target.value)}
-                                        className="w-full bg-surface-container-highest border-none rounded-md px-3 py-2 text-sm text-on-surface focus:ring-1 focus:ring-primary"
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="block text-xs font-label uppercase text-on-surface-variant">Testing & QA</label>
-                                    <input
-                                        type="text"
-                                        value={data.skills.testing}
-                                        onChange={(e) => updateSkills("testing", e.target.value)}
-                                        className="w-full bg-surface-container-highest border-none rounded-md px-3 py-2 text-sm text-on-surface focus:ring-1 focus:ring-primary"
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="block text-xs font-label uppercase text-on-surface-variant">Herramientas</label>
-                                    <input
-                                        type="text"
-                                        value={data.skills.tools}
-                                        onChange={(e) => updateSkills("tools", e.target.value)}
-                                        className="w-full bg-surface-container-highest border-none rounded-md px-3 py-2 text-sm text-on-surface focus:ring-1 focus:ring-primary"
-                                    />
-                                </div>
-                            </div>
-                        )}
+                        {openSection === "Habilidades" && <SkillGroupsEditor />}
                     </div>
 
                 </div>

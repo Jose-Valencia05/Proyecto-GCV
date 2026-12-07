@@ -2,12 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { FileText, PencilLine } from "lucide-react";
 import { useAuthStore } from "../../store/useAuthStore";
-import { useCvStore, CvStore } from "../../store/useCvStore";
+import { useCvStore } from "../../store/useCvStore";
+import { toast } from "@/hooks/use-toast";
 import Header from "../../components/generator/Header";
 import SidebarAssets from "../../components/generator/SidebarAssets";
 import Editor from "../../components/generator/Editor";
 import LivePreview from "../../components/generator/LivePreview";
+import type { CvPrintLayout } from "@/lib/cv-print";
 
 export default function GeneratorPage() {
     const router = useRouter();
@@ -15,12 +18,15 @@ export default function GeneratorPage() {
     const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
     const token = useAuthStore((state) => state.token);
     
-    const fetchMyCV = useCvStore((state: CvStore) => state.fetchMyCV);
-    const fetchTags = useCvStore((state: CvStore) => state.fetchTags);
-    const fetchSummaries = useCvStore((state: CvStore) => state.fetchSummaries);
-    const isHydrating = useCvStore((state: CvStore) => state.isHydrating);
+    const fetchWorkspace = useCvStore((state) => state.fetchWorkspace);
 
     const [authChecked, setAuthChecked] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+    const [photosOpen, setPhotosOpen] = useState<boolean | null>(null);
+    const [mobilePanel, setMobilePanel] = useState<"editor" | "preview">("editor");
+    const [printLayout, setPrintLayout] = useState<CvPrintLayout>("normal");
+    const [workspace, setWorkspace] = useState<{ token: string; attempt: number; loaded: boolean }>();
+    const isCurrentAttempt = workspace?.token === token && workspace.attempt === attempt;
 
     // Initial Auth Load
     useEffect(() => {
@@ -48,28 +54,36 @@ export default function GeneratorPage() {
         
         if (!isAuthenticated) {
             router.push("/");
-        } else if (token) {
-            Promise.all([
-                fetchMyCV(token),
-                fetchTags(token),
-                fetchSummaries(token)
-            ]);
+            return;
         }
-    }, [authChecked, isAuthenticated, token, router, fetchMyCV, fetchTags, fetchSummaries]);
+        if (!token) return;
+
+        let cancelled = false;
+        void fetchWorkspace(token).then((loaded) => {
+            if (!cancelled) setWorkspace({ token, attempt, loaded });
+        });
+        return () => { cancelled = true; };
+    }, [authChecked, isAuthenticated, token, router, fetchWorkspace, attempt]);
 
     // Autosave Debounce
     useEffect(() => {
         if (!authChecked || !isAuthenticated || !token) return;
 
-        let timeoutId: NodeJS.Timeout;
-        const unsubscribe = useCvStore.subscribe((state: CvStore, prevState: CvStore) => {
-            // Check if data actually changed and not just hydrating
-            if (state.data !== prevState.data && !state.isHydrating) {
-                clearTimeout(timeoutId);
-                timeoutId = setTimeout(() => {
-                    useCvStore.getState().saveMyCV(token);
-                }, 1500);
-            }
+        let timeoutId: ReturnType<typeof setTimeout>;
+        const unsubscribe = useCvStore.subscribe((state, prevState) => {
+            if (state.data === prevState.data || state.isHydrating || prevState.isHydrating) return;
+
+            clearTimeout(timeoutId);
+            timeoutId = setTimeout(async () => {
+                const saved = await useCvStore.getState().saveMyCV(token);
+                if (!saved && useAuthStore.getState().token === token) {
+                    toast({
+                        title: "No se pudo guardar el borrador",
+                        description: useCvStore.getState().saveError,
+                        variant: "destructive",
+                    });
+                }
+            }, 1500);
         });
 
         return () => {
@@ -78,12 +92,12 @@ export default function GeneratorPage() {
         };
     }, [authChecked, isAuthenticated, token]);
 
-    if (!authChecked || (isAuthenticated && isHydrating)) {
+    if (!authChecked || (isAuthenticated && !isCurrentAttempt)) {
         return (
-            <div className="h-screen w-full flex items-center justify-center bg-background">
-                <div className="flex flex-col items-center gap-4">
-                    <div className="w-10 h-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
-                    <p className="text-on-surface-variant font-label text-sm uppercase tracking-widest">Hydrating Workspace...</p>
+            <div className="flex min-h-dvh w-full items-center justify-center bg-background p-4">
+                <div role="status" className="flex flex-col items-center gap-4 rounded-2xl border border-border bg-surface px-8 py-7">
+                    <div aria-hidden="true" className="h-8 w-8 rounded-full border-[3px] border-primary/20 border-t-primary motion-safe:animate-spin" />
+                    <p className="text-sm text-on-surface-variant">Cargando tu perfil…</p>
                 </div>
             </div>
         );
@@ -93,24 +107,46 @@ export default function GeneratorPage() {
         return null;
     }
 
+    if (!workspace?.loaded) {
+        return (
+            <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background p-4 text-center">
+                <p role="alert" className="font-editorial text-3xl text-on-surface">No se pudo cargar tu perfil.</p>
+                <button type="button" onClick={() => setAttempt((value) => value + 1)} className="min-h-11 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-container">
+                    Volver a intentar
+                </button>
+            </main>
+        );
+    }
+
     return (
-        <div className="h-screen w-full flex flex-col overflow-hidden bg-background">
-            <Header />
-            
-            <main className="flex-1 flex overflow-hidden">
-                {/* Column 1: Assets (15% ~ col-span-2) */}
-                <div className="hidden lg:block w-[15%] min-w-[200px] h-full">
+        <div className="cv-editor-workspace flex h-dvh w-full flex-col overflow-hidden bg-background">
+            <Header photosOpen={photosOpen} printLayout={printLayout}
+                onTogglePhotos={() => setPhotosOpen((open) => !(open ?? window.matchMedia("(min-width: 1024px)").matches))} />
+            <h1 className="no-print sr-only">Mi currículum</h1>
+            <div role="group" aria-label="Vista del espacio de trabajo" className="no-print grid shrink-0 grid-cols-2 gap-1 border-b border-border bg-surface-container p-1.5 md:hidden">
+                <button type="button" aria-controls="cv-editor-panel" aria-pressed={mobilePanel === "editor"} onClick={() => setMobilePanel("editor")}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold text-on-surface-variant aria-pressed:bg-surface aria-pressed:text-primary aria-pressed:shadow-sm">
+                    <PencilLine size={16} aria-hidden="true" /> Editor
+                </button>
+                <button type="button" aria-controls="cv-preview-panel" aria-pressed={mobilePanel === "preview"} onClick={() => setMobilePanel("preview")}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold text-on-surface-variant aria-pressed:bg-surface aria-pressed:text-primary aria-pressed:shadow-sm">
+                    <FileText size={16} aria-hidden="true" /> Vista previa
+                </button>
+            </div>
+
+            <main className="cv-editor-main relative flex min-h-0 flex-1 overflow-hidden">
+                <aside id="cv-photo-panel" className={`no-print absolute inset-y-0 left-0 z-20 h-full w-[min(220px,80vw)] shrink-0 lg:static lg:w-[15%] lg:min-w-[200px] ${
+                    photosOpen === false ? "hidden" : photosOpen ? "block" : "hidden lg:block"
+                }`}>
                     <SidebarAssets />
-                </div>
+                </aside>
                 
-                {/* Column 2: Editor (35% ~ col-span-4) */}
-                <div className="w-full md:w-[40%] lg:w-[35%] min-w-[300px] h-full">
+                <div id="cv-editor-panel" className={`no-print h-full w-full min-w-0 md:block md:w-[42%] md:min-w-[300px] lg:w-[37%] xl:max-w-[540px] ${mobilePanel === "editor" ? "" : "hidden"}`}>
                     <Editor />
                 </div>
                 
-                {/* Column 3: Live Preview (50% ~ col-span-6) */}
-                <div className="flex-1 h-full min-w-[400px]">
-                    <LivePreview />
+                <div id="cv-preview-panel" className={`print-full-width h-full min-w-0 flex-1 md:block ${mobilePanel === "preview" ? "" : "hidden"}`}>
+                    <LivePreview printLayout={printLayout} onPrintLayoutChange={setPrintLayout} />
                 </div>
             </main>
         </div>

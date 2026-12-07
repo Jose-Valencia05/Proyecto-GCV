@@ -7,6 +7,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import java.util.List;
 
 @RestController
@@ -16,24 +18,48 @@ public class TagController {
     @Autowired
     private TagService tagService;
 
+    private String getCurrentUserEmail() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || "anonymousUser".equals(auth.getName())) {
+            return null;
+        }
+        return auth.getName();
+    }
+
     @GetMapping
-    public ResponseEntity<List<TagDTO>> getAllTags(Principal principal) {
-        return ResponseEntity.ok(tagService.getAllTags(principal.getName()));
+    public ResponseEntity<List<TagDTO>> getAllTags() {
+        String email = getCurrentUserEmail();
+        if (email == null) {
+            return ResponseEntity.status(401).build();
+        }
+        return ResponseEntity.ok(tagService.getAllTags(email));
     }
 
     @PostMapping
-    public ResponseEntity<TagDTO> createTag(Principal principal, @RequestBody TagDTO dto) {
-        return ResponseEntity.ok(tagService.createTag(principal.getName(), dto));
+    public ResponseEntity<TagDTO> createTag(@RequestBody TagDTO dto) {
+        String email = getCurrentUserEmail();
+        if (email == null) {
+            return ResponseEntity.status(401).build();
+        }
+        return ResponseEntity.ok(tagService.createTag(email, dto));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<TagDTO> updateTag(Principal principal, @PathVariable Long id, @RequestBody TagDTO dto) {
-        return ResponseEntity.ok(tagService.updateTag(principal.getName(), id, dto));
+    public ResponseEntity<TagDTO> updateTag(@PathVariable Long id, @RequestBody TagDTO dto) {
+        String email = getCurrentUserEmail();
+        if (email == null) {
+            return ResponseEntity.status(401).build();
+        }
+        return ResponseEntity.ok(tagService.updateTag(email, id, dto));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteTag(Principal principal, @PathVariable Long id) {
-        tagService.deleteTag(principal.getName(), id);
+    public ResponseEntity<Void> deleteTag(@PathVariable Long id) {
+        String email = getCurrentUserEmail();
+        if (email == null) {
+            return ResponseEntity.status(401).build();
+        }
+        tagService.deleteTag(email, id);
         return ResponseEntity.ok().build();
     }
 }

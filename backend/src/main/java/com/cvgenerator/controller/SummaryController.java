@@ -2,44 +2,51 @@ package com.cvgenerator.controller;
 
 import com.cvgenerator.service.SummaryService;
 import com.cvgenerator.service.dto.SummaryDTO;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
+import java.security.Principal;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/summaries")
+@RequiredArgsConstructor
 public class SummaryController {
-
-    @Autowired
-    private SummaryService summaryService;
-
-    private String getCurrentUserEmail() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        return auth.getName();
-    }
+    private final SummaryService summaryService;
 
     @GetMapping
-    public ResponseEntity<List<SummaryDTO>> getMySummaries() {
-        return ResponseEntity.ok(summaryService.getMySummaries(getCurrentUserEmail()));
+    public List<SummaryDTO> getMySummaries(Principal principal) {
+        return summaryService.getMySummaries(principal.getName());
     }
 
     @PostMapping
-    public ResponseEntity<SummaryDTO> createSummary(@RequestBody SummaryDTO dto) {
-        return ResponseEntity.ok(summaryService.createSummary(getCurrentUserEmail(), dto));
+    public SummaryDTO createSummary(Principal principal, @RequestBody SummaryDTO dto) {
+        return summaryService.createSummary(principal.getName(), dto);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<SummaryDTO> updateSummary(@PathVariable Long id, @RequestBody SummaryDTO dto) {
-        return ResponseEntity.ok(summaryService.updateSummary(getCurrentUserEmail(), id, dto));
+    public SummaryDTO updateSummary(Principal principal, @PathVariable Long id, @RequestBody SummaryDTO dto) {
+        return summaryService.updateSummary(principal.getName(), id, dto);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteSummary(@PathVariable Long id) {
-        summaryService.deleteSummary(getCurrentUserEmail(), id);
+    public ResponseEntity<Void> deleteSummary(Principal principal, @PathVariable Long id) {
+        summaryService.deleteSummary(principal.getName(), id);
         return ResponseEntity.ok().build();
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidSummary(IllegalArgumentException exception) {
+        return ResponseEntity.badRequest().body(Map.of("error", exception.getMessage()));
     }
 }

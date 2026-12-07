@@ -1,4 +1,4 @@
-import { useEditor, EditorContent } from '@tiptap/react'
+import { useEditor, EditorContent, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import UnderlineExtension from '@tiptap/extension-underline'
 import { Bold, Italic, Underline, List, ListOrdered } from 'lucide-react'
@@ -9,7 +9,7 @@ interface RichTextEditorProps {
     onChange: (value: string) => void;
 }
 
-const MenuBar = ({ editor }: { editor: any }) => {
+const MenuBar = ({ editor }: { editor: Editor | null }) => {
     if (!editor) return null;
 
     return (
@@ -64,7 +64,7 @@ export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
     const editor = useEditor({
         immediatelyRender: false,
         extensions: [
-            StarterKit,
+            StarterKit.configure({ underline: false }),
             UnderlineExtension,
         ],
         content: value,
@@ -73,7 +73,7 @@ export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
         },
         editorProps: {
             attributes: {
-                class: 'prose prose-sm dark:prose-invert prose-p:my-1 prose-li:my-0 focus:outline-none min-h-[150px] p-4 bg-surface rounded-b-md text-on-surface'
+                class: 'prose prose-sm prose-a:text-primary prose-p:my-1 prose-li:my-0 focus:outline-none min-h-[150px] p-4 bg-surface rounded-b-md text-on-surface'
             }
         }
     });

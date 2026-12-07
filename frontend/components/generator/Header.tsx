@@ -1,25 +1,27 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useRef, useState } from "react";
+import { Camera, Download, LoaderCircle, Save } from "lucide-react";
+import { GcvBrand } from "@/components/GcvBrand";
 import { useCvStore } from "../../store/useCvStore";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useToast } from "@/hooks/use-toast";
-import { API_URL } from "@/lib/config";
+import { exportCv } from "@/lib/export-cv";
+import type { CvPrintLayout } from "@/lib/cv-print";
 import { SettingsPanel } from "./SettingsPanel";
 import { PaywallDialog } from "./PaywallDialog";
 
-import html2canvas from "html2canvas";
-import { jsPDF } from "jspdf";
-
-export default function Header() {
-    const pathname = usePathname();
+export default function Header({ photosOpen, onTogglePhotos, printLayout }: {
+    photosOpen: boolean | null;
+    onTogglePhotos: () => void;
+    printLayout: CvPrintLayout;
+}) {
     const { saveMyCV, isSaving } = useCvStore();
     const { token, user, updateCredits } = useAuthStore();
     const { toast } = useToast();
     
     const [isExporting, setIsExporting] = useState(false);
+    const exportPending = useRef(false);
     const [showPaywall, setShowPaywall] = useState(false);
 
     const handleSave = async () => {
@@ -31,119 +33,87 @@ export default function Header() {
         if (success) {
             toast({ title: "Éxito", description: "Borrador guardado correctamente" });
         } else {
-            toast({ title: "Error", description: "Error al guardar el borrador", variant: "destructive" });
+            toast({
+                title: "No se pudo guardar el borrador",
+                description: useCvStore.getState().saveError,
+                variant: "destructive",
+            });
         }
     };
 
     const handleExport = async () => {
-        if (!token || !user) return;
+        if (!token || !user || exportPending.current) return;
 
         if (user.downloadCredits <= 0) {
             setShowPaywall(true);
             return;
         }
 
+        const name = useCvStore.getState().data.header.name;
+        exportPending.current = true;
         setIsExporting(true);
-        toast({ title: "Generando PDF", description: "Por favor espera..." });
-        
+
         try {
-            const res = await fetch(`${API_URL}/api/wallet/consume`, {
-                method: "POST",
-                headers: { "Authorization": `Bearer ${token}` }
-            });
-            
-            const data = await res.json();
-            
-            if (res.ok) {
-                updateCredits(data.downloadCredits);
-                
-                // Generación de PDF
-                const element = document.getElementById("cv-export-node");
-                if (element) {
-                    const canvas = await html2canvas(element, { scale: 2, useCORS: true });
-                    const imgData = canvas.toDataURL("image/png");
-                    
-                    const pdf = new jsPDF({
-                        orientation: "portrait",
-                        unit: "mm",
-                        format: "a4"
-                    });
-                    
-                    const pdfWidth = pdf.internal.pageSize.getWidth();
-                    const pageHeight = pdf.internal.pageSize.getHeight();
-                    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-                    
-                    let heightLeft = pdfHeight;
-                    let position = 0;
-
-                    pdf.addImage(imgData, "PNG", 0, position, pdfWidth, pdfHeight);
-                    heightLeft -= pageHeight;
-
-                    while (heightLeft > 0) {
-                        position = position - pageHeight;
-                        pdf.addPage();
-                        pdf.addImage(imgData, "PNG", 0, position, pdfWidth, pdfHeight);
-                        heightLeft -= pageHeight;
-                    }
-                    
-                    pdf.save("CV_Generado.pdf");
-                    
-                    toast({ title: "Éxito", description: "PDF Exportado Exitosamente" });
-                } else {
-                    toast({ title: "Error", description: "No se pudo encontrar el CV para exportar", variant: "destructive" });
-                }
-            } else if (res.status === 402) {
+            const downloadResult = await exportCv(token, printLayout);
+            if (useAuthStore.getState().token !== token) return;
+            if (!downloadResult) {
+                updateCredits(0);
                 setShowPaywall(true);
-            } else {
-                toast({ title: "Error", description: data.error || "Fallo en la exportación", variant: "destructive" });
+                return;
             }
-        } catch (e) {
-            toast({ title: "Error", description: "Error de conexión", variant: "destructive" });
+            const { blob, downloadCredits } = downloadResult;
+            updateCredits(downloadCredits);
+
+            const url = URL.createObjectURL(blob);
+            const download = document.createElement("a");
+            download.href = url;
+            download.download = `${name.trim().replace(/\s+/g, "_") || "CV"}.pdf`;
+            document.body.appendChild(download);
+            download.click();
+            download.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+            toast({ title: "PDF descargado" });
+        } catch (error) {
+            toast({ title: "No se pudo exportar el PDF", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
         } finally {
+            exportPending.current = false;
             setIsExporting(false);
         }
     };
 
+    const credits = user?.downloadCredits ?? 0;
+
     return (
         <>
-            <header className="sticky top-0 z-50 w-full h-16 bg-[#001039] border-b border-surface-container shadow-sm flex items-center justify-between px-6">
-                <div className="flex items-center gap-4">
-                    <div className="text-lg font-manrope font-bold text-[#C9AD6A]">CV_Generator_V2</div>
-                    <div className="h-4 w-px bg-surface-container-highest mx-2"></div>
-                    <nav className="flex gap-4">
-                        <Link 
-                            href="/generator" 
-                            className={`text-sm font-bold transition-colors ${pathname === '/generator' ? 'text-primary' : 'text-on-surface-variant hover:text-on-surface'}`}
-                        >
-                            Generador
-                        </Link>
-                    </nav>
-                </div>
-
-                <div className="flex items-center gap-4">
-                    <button 
+            <header className="no-print z-30 flex min-h-[70px] w-full shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border bg-surface px-3 py-2 sm:px-6">
+                <GcvBrand descriptor="Mi currículum" />
+                <div className="flex basis-full items-center gap-1.5 sm:basis-auto sm:gap-2">
+                    <button type="button" aria-controls="cv-photo-panel" aria-expanded={photosOpen ?? undefined}
+                        aria-label={photosOpen === null ? "Alternar panel de fotos" : photosOpen ? "Ocultar panel de fotos" : "Mostrar panel de fotos"}
+                        onClick={onTogglePhotos}
+                        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold text-on-surface-variant hover:bg-surface-container-highest sm:px-3">
+                        <Camera size={16} aria-hidden="true" />
+                        <span className="hidden sm:inline">Fotos</span>
+                    </button>
+                    <button type="button"
                         onClick={handleSave}
                         disabled={isSaving}
-                        className={`flex items-center gap-2 px-3 py-1.5 rounded-md hover:bg-surface-container-low transition-colors text-sm font-bold text-on-surface-variant hover:text-on-surface ${isSaving ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        aria-label={isSaving ? "Guardando borrador" : "Guardar borrador"}
+                        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold text-on-surface-variant hover:bg-surface-container-highest disabled:opacity-60 sm:px-3"
                     >
-                        <span className={`material-symbols-outlined text-sm ${isSaving ? 'animate-spin' : ''}`}>
-                            {isSaving ? "sync" : "save"}
-                        </span>
-                        {isSaving ? "Guardando..." : "Guardar"}
+                        {isSaving ? <LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}
+                        <span className="hidden sm:inline">{isSaving ? "Guardando…" : "Guardar"}</span>
                     </button>
-                    
-                    <button 
+                    <button type="button"
                         onClick={handleExport}
                         disabled={isExporting}
-                        className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-primary text-on-primary hover:bg-primary/90 transition-colors text-sm font-bold shadow-md disabled:opacity-50"
+                        aria-label={`Exportar PDF (${credits})`}
+                        aria-busy={isExporting}
+                        className="ml-auto inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-3 text-sm font-bold text-on-primary hover:bg-primary-container disabled:opacity-60"
                     >
-                        <span className="material-symbols-outlined text-sm">
-                            {isExporting ? 'hourglass_empty' : 'download'}
-                        </span>
-                        Exportar PDF ({user?.downloadCredits || 0})
+                        {isExporting ? <LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
+                        <span><span className="hidden sm:inline">Exportar </span>PDF ({credits})</span>
                     </button>
-                    
-                    <div className="h-6 w-px bg-surface-container-highest mx-2"></div>
                     <SettingsPanel />
                 </div>
             </header>

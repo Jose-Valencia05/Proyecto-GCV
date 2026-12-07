@@ -51,12 +51,14 @@ frontend/yarn-debug.log*
 frontend/yarn-error.log*
 frontend/pnpm-debug.log*
 frontend/.env*
+!frontend/.env.example
 frontend/coverage/
 
 # ------------------------------------------
 # Backend - Maven / Java / Spring (under /backend)
 # ------------------------------------------
 backend/target/
+backend/uploads/
 backend/bin/
 backend/.settings/
 backend/.classpath
@@ -75,3 +77,6 @@ database/data/
 database/pgdata/
 *.sql.gz
 *.sql.zip
+
+
+docs

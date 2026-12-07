@@ -39,7 +39,7 @@ public class AuthController {
             String fullName = request.get("fullName");
 
             if (email == null || password == null || fullName == null) {
-                return ResponseEntity.badRequest().body("Missing required fields");
+                return ResponseEntity.badRequest().body(Map.of("error", "Completa los campos obligatorios."));
             }
 
             User user = authService.registerUser(email, password, fullName);
@@ -56,7 +56,7 @@ public class AuthController {
                 )
             ));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
 
@@ -66,7 +66,7 @@ public class AuthController {
         String password = request.get("password");
 
         if (email == null || password == null) {
-            return ResponseEntity.badRequest().body("Missing required fields");
+            return ResponseEntity.badRequest().body(Map.of("error", "Completa los campos obligatorios."));
         }
 
         try {
@@ -91,16 +91,20 @@ public class AuthController {
                 ));
             }
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid credentials");
+            return invalidCredentials();
         }
 
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid credentials");
+        return invalidCredentials();
+    }
+
+    private ResponseEntity<Map<String, String>> invalidCredentials() {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Correo o contraseña incorrectos."));
     }
 
     @GetMapping("/me")
     public ResponseEntity<?> getMe(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Not authenticated");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Inicia sesión para continuar."));
         }
 
         String email = authentication.getName();
@@ -119,6 +123,6 @@ public class AuthController {
             ));
         }
 
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body("User not found");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "No se encontró la cuenta."));
     }
 }

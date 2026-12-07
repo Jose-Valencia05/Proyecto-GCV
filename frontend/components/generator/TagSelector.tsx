@@ -1,66 +1,59 @@
 "use client";
 
-import { useState } from "react";
-import { useCvStore, CvStore } from "../../store/useCvStore";
+import { useId, useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
+import { useCvStore } from "../../store/useCvStore";
 
 interface TagSelectorProps {
-    selectedTags: string[];
+    selectedTags: readonly string[];
     onChange: (tags: string[]) => void;
+    label?: string;
 }
 
-export default function TagSelector({ selectedTags, onChange }: TagSelectorProps) {
+export default function TagSelector({ selectedTags, onChange, label = "Seleccionar etiquetas…" }: TagSelectorProps) {
     const [isOpen, setIsOpen] = useState(false);
-    const availableTags = useCvStore((state: CvStore) => state.tags);
+    const optionsId = useId();
+    const availableTags = useCvStore((state) => state.tags);
 
-    const toggleTag = (tagName: string) => {
-        let newTags;
-        if (selectedTags.includes(tagName)) {
-            newTags = selectedTags.filter(t => t !== tagName);
-        } else {
-            newTags = [...selectedTags, tagName];
-        }
-        onChange(newTags);
-    };
+    const toggleTag = (tagName: string) => onChange(selectedTags.includes(tagName)
+        ? selectedTags.filter((tag) => tag !== tagName)
+        : [...selectedTags, tagName]);
 
     return (
-        <div className="relative">
-            <div className="flex flex-wrap gap-2 mb-2">
+        <div>
+            <div className="flex min-h-10 items-center gap-2 rounded-md bg-surface-container-highest px-3 py-1.5 focus-within:ring-1 focus-within:ring-primary">
+                <div className="flex min-w-0 flex-wrap gap-1.5">
                 {selectedTags.map(tagName => {
-                    const tagObj = availableTags.find((t: any) => t.name === tagName);
-                    const bgColor = tagObj ? tagObj.colorCode : "#3b82f6";
+                    const tagObj = availableTags.find((tag) => tag.name === tagName);
                     return (
-                        <span key={tagName} className="inline-flex items-center gap-1 px-2 py-1 text-on-primary text-xs font-bold rounded-md" style={{ backgroundColor: bgColor }}>
-                            {tagName}
-                            <button 
-                                type="button" 
-                                onClick={() => toggleTag(tagName)}
-                                className="hover:text-error transition-colors ml-1"
-                            >
-                                ×
-                            </button>
-                        </span>
+                        <button key={tagName} type="button" aria-label={`Quitar etiqueta ${tagName}`}
+                            onClick={() => toggleTag(tagName)}
+                            className="inline-flex max-w-full items-center gap-1.5 rounded border border-surface-bright bg-surface-container px-2 py-1 text-xs font-semibold text-on-surface hover:text-error">
+                            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: tagObj?.colorCode ?? "#3b82f6" }} />
+                            <span className="truncate">{tagName}</span>
+                            <span aria-hidden="true">×</span>
+                        </button>
                     );
                 })}
+                </div>
+                <button type="button" aria-label={label} aria-expanded={isOpen} aria-controls={isOpen ? optionsId : undefined}
+                    onClick={() => setIsOpen(!isOpen)}
+                    className="ml-auto flex min-w-5 flex-1 items-center justify-between gap-2 self-stretch text-sm text-on-surface-variant hover:text-on-surface">
+                    {selectedTags.length === 0 && <span>{label}</span>}
+                    <ChevronDown size={16} className="ml-auto shrink-0" aria-hidden="true" />
+                </button>
             </div>
-            
-            <button 
-                type="button"
-                onClick={() => setIsOpen(!isOpen)}
-                className="w-full flex justify-between items-center px-3 py-2 bg-surface-container-highest border-none rounded-md text-sm text-on-surface-variant hover:text-on-surface transition-colors"
-            >
-                <span>Seleccionar etiquetas...</span>
-                <span className="material-symbols-outlined text-sm">expand_more</span>
-            </button>
 
             {isOpen && (
-                <div className="absolute z-10 w-full mt-1 bg-surface-container-highest border border-surface-container-high rounded-md shadow-lg max-h-48 overflow-y-auto custom-scrollbar">
+                <div id={optionsId} className="w-full mt-1 bg-surface-container-high border border-surface-bright rounded-md max-h-48 overflow-y-auto custom-scrollbar">
                     {availableTags.length === 0 && (
                         <div className="p-3 text-sm text-on-surface-variant text-center">No hay etiquetas creadas.</div>
                     )}
-                    {availableTags.map((tag: any) => (
+                    {availableTags.map((tag) => (
                         <button
                             key={tag.id}
                             type="button"
+                            aria-pressed={selectedTags.includes(tag.name)}
                             onClick={() => toggleTag(tag.name)}
                             className="w-full text-left px-3 py-2 text-sm text-on-surface hover:bg-surface-variant/50 flex justify-between items-center"
                         >
@@ -68,7 +61,7 @@ export default function TagSelector({ selectedTags, onChange }: TagSelectorProps
                                 <div className="w-3 h-3 rounded-full" style={{ backgroundColor: tag.colorCode }}></div>
                                 {tag.name}
                             </div>
-                            {selectedTags.includes(tag.name) && <span className="material-symbols-outlined text-primary text-sm">check</span>}
+                            {selectedTags.includes(tag.name) && <Check size={16} className="shrink-0 text-primary" aria-hidden="true" />}
                         </button>
                     ))}
                 </div>

@@ -1,16 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { use, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
-import { useAuthStore } from "@/store/useAuthStore";
+import { ArrowDownRight, ArrowLeft, ArrowRight } from "lucide-react";
+import { GcvBrand } from "@/components/GcvBrand";
+import { useAuthStore, type AuthUser } from "@/store/useAuthStore";
 import { API_URL } from "@/lib/config";
+import { readApiJson } from "@/lib/api-response";
 
-export default function AuthPage() {
+const googleLoginEnabled = process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === "true";
+const githubLoginEnabled = process.env.NEXT_PUBLIC_GITHUB_LOGIN_ENABLED === "true";
+const fieldClass = "w-full rounded-lg border border-input bg-surface-container px-3.5 py-3 text-base text-on-surface placeholder:text-on-surface-variant/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+
+export default function AuthPage({ searchParams }: { searchParams: Promise<{ mode?: string | string[] }> }) {
+    const registration = use(searchParams).mode === "register";
+    return <AuthForm key={registration ? "register" : "login"} defaultIsLogin={!registration} />;
+}
+
+function AuthForm({ defaultIsLogin }: { defaultIsLogin: boolean }) {
     const router = useRouter();
     const loginStore = useAuthStore((state) => state.login);
     
-    const [isLogin, setIsLogin] = useState(true);
+    const [isLogin, setIsLogin] = useState(defaultIsLogin);
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [fullName, setFullName] = useState("");
@@ -36,219 +48,116 @@ export default function AuthPage() {
                 body: JSON.stringify(payload)
             });
 
-            const data = await response.json();
-
-            if (response.ok) {
-                // Success! Store token and redirect
-                if (data.token && data.user) {
-                    loginStore(data.token, data.user);
-                }
-                router.push("/generator");
-            } else {
-                setError(data.message || data.error || "An error occurred");
-            }
+            const message = isLogin ? "No se pudo iniciar sesión." : "No se pudo crear la cuenta.";
+            const data = await readApiJson<{token: string; user: AuthUser}>(response, message);
+            if (!data.token || !data.user) throw new Error(message);
+            loginStore(data.token, data.user);
+            router.push("/generator");
         } catch (err) {
-            console.error("Auth error:", err);
-            setError("Could not connect to the server.");
+            setError(err instanceof Error && !(err instanceof TypeError) ? err.message : "No se pudo conectar con el servidor.");
         } finally {
             setLoading(false);
         }
     };
 
-    return (
-        <div className="min-h-screen pt-24 pb-12 px-6 flex flex-col items-center justify-center relative overflow-hidden">
-            {/* Aesthetic Background Elements */}
-            <div className="absolute top-[-10%] right-[-10%] w-[500px] h-[500px] bg-primary/5 blur-[120px] rounded-full pointer-events-none"></div>
-            <div className="absolute bottom-[-5%] left-[-5%] w-[400px] h-[400px] bg-surface-bright/20 blur-[100px] rounded-full pointer-events-none"></div>
+    const heading = isLogin ? "Iniciar sesión" : "Crea tu cuenta";
+    const providers = [
+        { enabled: googleLoginEnabled, slug: "google", label: "Google" },
+        { enabled: githubLoginEnabled, slug: "github", label: "GitHub" },
+    ].filter(({ enabled }) => enabled);
 
-            {/* Header */}
-            <header className="fixed top-0 left-0 right-0 z-50 bg-[#001039] shadow-[0_20px_40px_rgba(0,0,0,0.4)]">
-                <div className="flex justify-between items-center px-8 py-4 w-full max-w-7xl mx-auto">
-                    <div className="text-xl font-manrope font-bold text-[#C9AD6A]">CV_Generator_V2</div>
-                    <div className="hidden md:flex gap-8 items-center">
-                        <a className="text-[#dbe1ff]/70 font-inter text-sm hover:text-[#C9AD6A] transition-colors duration-300" href="#">Back to Website</a>
-                    </div>
+    return (
+        <div className="flex min-h-dvh flex-col bg-background">
+            <header className="border-b border-border bg-surface">
+                <div className="mx-auto flex min-h-[70px] max-w-6xl flex-wrap items-center justify-between gap-x-3 px-4 sm:px-8">
+                    <GcvBrand />
+                    <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-on-surface-variant hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                        <ArrowLeft size={16} aria-hidden="true" /> Volver al inicio
+                    </Link>
                 </div>
             </header>
 
-            <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-12 items-center z-10">
-                {/* Left Side: Editorial Authority / Branding */}
-                <div className="lg:col-span-6 space-y-8">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 bg-surface-container-highest rounded-full">
-                        <span className="material-symbols-outlined text-primary text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>verified_user</span>
-                        <span className="text-xs font-bold font-display uppercase tracking-widest text-primary">Premium Experience</span>
+            <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-8 px-4 py-8 sm:px-8 sm:py-12 lg:grid-cols-[1.1fr_1fr] lg:gap-12 lg:py-16">
+                <div className="gcv-blue-panel hidden min-h-[430px] flex-col justify-center rounded-2xl border border-surface-bright/60 p-10 lg:flex xl:p-12">
+                    <p className="font-editorial text-[clamp(2.75rem,4.1vw,3.75rem)] font-normal leading-[0.99] tracking-tight">
+                        Tu perfil,<br /> <em className="text-primary">en un solo lugar.</em>
+                    </p>
+                    <p className="mt-5 max-w-[33ch] text-[15px] leading-relaxed text-on-surface-variant">
+                        Reutiliza tu perfil para adaptar el contenido de tu currículum a cada vacante.
+                    </p>
+                    <Link href="/#plantillas" className="mt-4 inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-sm font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
+                        Ver plantillas <ArrowDownRight size={16} aria-hidden="true" />
+                    </Link>
+                </div>
+
+                <section aria-labelledby="auth-title" className="mx-auto w-full max-w-[450px] rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-8">
+                    <div className="mb-7 grid grid-cols-2 gap-1 rounded-xl bg-surface-container-highest p-1" role="group" aria-label="Acceso a GCV">
+                        <button type="button" aria-pressed={isLogin} onClick={() => { setIsLogin(true); setError(null); }}
+                            className="min-h-11 rounded-lg px-2 text-sm font-semibold text-on-surface-variant hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary aria-pressed:bg-surface aria-pressed:text-primary aria-pressed:shadow-sm">
+                            Iniciar sesión
+                        </button>
+                        <button type="button" aria-pressed={!isLogin} onClick={() => { setIsLogin(false); setError(null); }}
+                            className="min-h-11 rounded-lg px-2 text-sm font-semibold text-on-surface-variant hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary aria-pressed:bg-surface aria-pressed:text-primary aria-pressed:shadow-sm">
+                            Registrarme
+                        </button>
                     </div>
-                    <h1 className="font-headline font-extrabold text-5xl md:text-6xl text-on-surface leading-tight tracking-tight">
-                        Craft your <span className="text-primary">Professional</span> narrative.
-                    </h1>
-                    <p className="text-on-surface-variant text-lg max-w-md font-body leading-relaxed">
-                        Access our high-precision resume engines and bespoke concierge templates. Join the elite network of career innovators.
+
+                    <h1 id="auth-title" className="font-editorial text-4xl font-normal leading-tight tracking-tight sm:text-[42px]">{heading}</h1>
+                    <p className="mt-2 text-sm leading-relaxed text-on-surface-variant">
+                        {isLogin ? "Accede a tu perfil y sigue trabajando en tu currículum." : "Crea tu perfil y previsualiza tu CV gratis."}
                     </p>
 
-                    <div className="grid grid-cols-2 gap-6 pt-4">
-                        <div className="p-6 bg-surface-container-low amber-glow-card">
-                            <div className="text-primary font-bold text-2xl font-headline">50+</div>
-                            <div className="text-on-surface-variant text-sm font-label uppercase tracking-wider mt-1">Global Templates</div>
-                        </div>
-                        <div className="p-6 bg-surface-container-low">
-                            <div className="text-primary font-bold text-2xl font-headline">AI</div>
-                            <div className="text-on-surface-variant text-sm font-label uppercase tracking-wider mt-1">Precision Analysis</div>
-                        </div>
-                    </div>
-                </div>
+                    {error && (
+                        <p role="alert" className="mt-5 rounded-lg border border-error/20 bg-error-container p-3 text-sm text-on-error-container">{error}</p>
+                    )}
 
-                {/* Right Side: The Auth Component */}
-                <div className="lg:col-span-6 flex justify-center lg:justify-end">
-                    <div className="w-full max-w-md glass-panel p-1 rounded-xl shadow-[0_20px_40px_rgba(0,0,0,0.4)]">
-                        <div className="bg-surface-container rounded-lg p-8">
-                            
-                            {/* Tabs Header */}
-                            <div className="flex p-1 bg-surface-container-lowest rounded-md mb-8">
-                                <button 
-                                    onClick={() => { setIsLogin(true); setError(null); }}
-                                    className={`flex-1 py-2 text-sm font-bold font-display rounded-md shadow-sm transition-all duration-300 ${isLogin ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:text-on-surface'}`}
-                                >
-                                    Login
-                                </button>
-                                <button 
-                                    onClick={() => { setIsLogin(false); setError(null); }}
-                                    className={`flex-1 py-2 text-sm font-bold font-display rounded-md shadow-sm transition-all duration-300 ${!isLogin ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:text-on-surface'}`}
-                                >
-                                    Register
-                                </button>
+                    <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
+                        {!isLogin && (
+                            <div className="space-y-1.5">
+                                <label htmlFor="auth-full-name" className="block text-sm font-semibold">Nombre completo</label>
+                                <input id="auth-full-name" name="fullName" type="text" autoComplete="name" required
+                                    value={fullName} onChange={(event) => setFullName(event.target.value)} className={fieldClass} />
                             </div>
+                        )}
+                        <div className="space-y-1.5">
+                            <label htmlFor="auth-email" className="block text-sm font-semibold">Correo electrónico</label>
+                            <input id="auth-email" name="email" type="email" autoComplete="email" required
+                                placeholder="tu@correo.com" value={email} onChange={(event) => setEmail(event.target.value)} className={fieldClass} />
+                        </div>
+                        <div className="space-y-1.5">
+                            <label htmlFor="auth-password" className="block text-sm font-semibold">Contraseña</label>
+                            <input id="auth-password" name="password" type="password" autoComplete={isLogin ? "current-password" : "new-password"} required
+                                value={password} onChange={(event) => setPassword(event.target.value)} className={fieldClass} />
+                        </div>
 
-                            {error && (
-                                <div className="mb-6 p-3 rounded-md bg-error-container text-on-error-container text-sm font-body">
-                                    {error}
-                                </div>
-                            )}
+                        <button type="submit" disabled={loading} aria-busy={loading}
+                            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-bold text-on-primary hover:bg-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-70">
+                            {loading ? "Procesando…" : isLogin ? "Entrar a mi perfil" : "Crear mi cuenta"}
+                            <ArrowRight size={16} aria-hidden="true" />
+                        </button>
+                    </form>
 
-                            <form onSubmit={handleSubmit}>
-                                {/* Login Form Content */}
-                                {isLogin ? (
-                                    <div className="space-y-6">
-                                        <div className="space-y-2">
-                                            <label className="block text-sm font-medium font-label text-on-surface-variant uppercase tracking-wider">Email Address</label>
-                                            <div className="relative">
-                                                <input 
-                                                    type="email" 
-                                                    required
-                                                    value={email}
-                                                    onChange={(e) => setEmail(e.target.value)}
-                                                    className="w-full bg-surface-container-highest border-none rounded-md px-4 py-3 text-on-surface focus:ring-1 focus:ring-primary placeholder:text-on-surface-variant/30 transition-all font-body" 
-                                                    placeholder="name@concierge.com" 
-                                                />
-                                            </div>
-                                        </div>
-
-                                        <div className="space-y-2">
-                                            <div className="flex justify-between items-center">
-                                                <label className="block text-sm font-medium font-label text-on-surface-variant uppercase tracking-wider">Password</label>
-                                                <a href="#" className="text-xs font-label text-primary hover:underline">Forgot?</a>
-                                            </div>
-                                            <input 
-                                                type="password" 
-                                                required
-                                                value={password}
-                                                onChange={(e) => setPassword(e.target.value)}
-                                                className="w-full bg-surface-container-highest border-none rounded-md px-4 py-3 text-on-surface focus:ring-1 focus:ring-primary placeholder:text-on-surface-variant/30 transition-all font-body" 
-                                                placeholder="••••••••" 
-                                            />
-                                        </div>
-                                    </div>
-                                ) : (
-                                    /* Register Form Content */
-                                    <div className="space-y-6">
-                                        <div className="space-y-2">
-                                            <label className="block text-sm font-medium font-label text-on-surface-variant uppercase tracking-wider">Full Name</label>
-                                            <input 
-                                                type="text" 
-                                                required
-                                                value={fullName}
-                                                onChange={(e) => setFullName(e.target.value)}
-                                                className="w-full bg-surface-container-highest border-none rounded-md px-4 py-3 text-on-surface focus:ring-1 focus:ring-primary placeholder:text-on-surface-variant/30 transition-all font-body" 
-                                                placeholder="Julian Sterling" 
-                                            />
-                                        </div>
-
-                                        <div className="space-y-2">
-                                            <label className="block text-sm font-medium font-label text-on-surface-variant uppercase tracking-wider">Email Address</label>
-                                            <input 
-                                                type="email" 
-                                                required
-                                                value={email}
-                                                onChange={(e) => setEmail(e.target.value)}
-                                                className="w-full bg-surface-container-highest border-none rounded-md px-4 py-3 text-on-surface focus:ring-1 focus:ring-primary placeholder:text-on-surface-variant/30 transition-all font-body" 
-                                                placeholder="name@concierge.com" 
-                                            />
-                                        </div>
-
-                                        <div className="space-y-2">
-                                            <label className="block text-sm font-medium font-label text-on-surface-variant uppercase tracking-wider">Password</label>
-                                            <input 
-                                                type="password" 
-                                                required
-                                                value={password}
-                                                onChange={(e) => setPassword(e.target.value)}
-                                                className="w-full bg-surface-container-highest border-none rounded-md px-4 py-3 text-on-surface focus:ring-1 focus:ring-primary placeholder:text-on-surface-variant/30 transition-all font-body" 
-                                                placeholder="••••••••" 
-                                            />
-                                        </div>
-                                    </div>
-                                )}
-
-                                <button 
-                                    type="submit"
-                                    disabled={loading}
-                                    className="w-full py-4 bg-gradient-to-r from-primary to-primary-container text-on-primary font-bold font-display rounded-md shadow-lg active:scale-[0.98] transition-all duration-300 mt-8 uppercase tracking-widest text-sm disabled:opacity-70"
-                                >
-                                    {loading ? "Processing..." : (isLogin ? "Enter Workspace" : "Create Account")}
-                                </button>
-                            </form>
-
-                            {/* Social Auth / Alternative */}
-                            <div className="mt-10 relative">
-                                <div className="absolute inset-0 flex items-center">
-                                    <div className="w-full border-t border-on-surface-variant/10"></div>
-                                </div>
-                                <div className="relative flex justify-center text-xs uppercase tracking-widest font-label">
-                                    <span className="bg-surface-container px-4 text-on-surface-variant">Or continue with</span>
-                                </div>
-                            </div>
-
-                            <div className="mt-6 flex gap-4">
-                                <a href={`${API_URL}/oauth2/authorization/google`} className="flex-1 flex items-center justify-center gap-2 py-3 bg-surface-container-low hover:bg-surface-container-highest transition-colors rounded-md group">
-                                    <svg viewBox="0 0 24 24" className="w-4 h-4 grayscale opacity-70 group-hover:grayscale-0 group-hover:opacity-100 transition-all" width="24" height="24" xmlns="http://www.w3.org/2000/svg">
-                                      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-                                      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-                                      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-                                      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-                                    </svg>
-                                    <span className="text-xs font-bold text-on-surface-variant font-label">GOOGLE</span>
-                                </a>
-                                <a href={`${API_URL}/oauth2/authorization/github`} className="flex-1 flex items-center justify-center gap-2 py-3 bg-surface-container-low hover:bg-surface-container-highest transition-colors rounded-md group">
-                                    <span className="material-symbols-outlined text-sm text-on-surface-variant" style={{ fontVariationSettings: "'FILL' 1" }}>terminal</span>
-                                    <span className="text-xs font-bold text-on-surface-variant font-label">GITHUB</span>
-                                </a>
+                    {providers.length > 0 && (
+                        <div className="mt-6 border-t border-border pt-4">
+                            <p className="text-center text-sm text-on-surface-variant">O continúa con</p>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                                {providers.map(({ slug, label }) => (
+                                    <a key={slug} href={API_URL + "/oauth2/authorization/" + slug}
+                                        className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-input px-3 text-sm font-semibold hover:bg-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                                        {label}
+                                    </a>
+                                ))}
                             </div>
                         </div>
-                    </div>
-                </div>
-            </div>
+                    )}
+                </section>
+            </main>
 
-            <footer className="w-full py-12 border-t border-[#dbe1ff]/10 mt-24 relative z-10">
-                <div className="flex flex-col md:flex-row justify-between items-center px-8 w-full max-w-7xl mx-auto gap-8">
-                    <div className="space-y-4 text-center md:text-left">
-                        <div className="font-manrope font-bold text-[#C9AD6A]">CV_Generator_V2</div>
-                        <p className="font-inter text-sm text-[#dbe1ff]/50">© 2026 CV_Generator_V2. The Midnight Concierge Experience.</p>
-                    </div>
-                    <div className="flex gap-8">
-                        <a className="font-inter text-sm text-[#dbe1ff]/50 hover:text-[#C9AD6A] opacity-80 hover:opacity-100 transition-opacity" href="#">Privacy Policy</a>
-                        <a className="font-inter text-sm text-[#dbe1ff]/50 hover:text-[#C9AD6A] opacity-80 hover:opacity-100 transition-opacity" href="#">Terms of Service</a>
-                        <a className="font-inter text-sm text-[#dbe1ff]/50 hover:text-[#C9AD6A] opacity-80 hover:opacity-100 transition-opacity" href="#">Contact Support</a>
-                    </div>
-                </div>
+            <footer className="border-t border-border">
+                <nav aria-label="Información legal" className="mx-auto flex min-h-[60px] max-w-6xl flex-wrap items-center gap-x-5 px-4 text-xs text-on-surface-variant sm:justify-end sm:px-8">
+                    <Link href="/legal/privacy" className="py-3 underline underline-offset-4 hover:text-primary">Aviso de privacidad</Link>
+                    <Link href="/legal/terms" className="py-3 underline underline-offset-4 hover:text-primary">Términos de uso</Link>
+                </nav>
             </footer>
         </div>
     );

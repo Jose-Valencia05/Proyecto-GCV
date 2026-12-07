@@ -1,366 +1,246 @@
 package com.cvgenerator.service;
 
-import com.cvgenerator.entity.*;
-import com.cvgenerator.repository.*;
+import com.cvgenerator.entity.AcademicFormation;
+import com.cvgenerator.entity.Certification;
+import com.cvgenerator.entity.CvDraft;
+import com.cvgenerator.entity.Employment;
+import com.cvgenerator.entity.Language;
+import com.cvgenerator.entity.Skill;
+import com.cvgenerator.entity.SkillCategory;
+import com.cvgenerator.entity.User;
+import com.cvgenerator.repository.AcademicFormationRepository;
+import com.cvgenerator.repository.CertificationRepository;
+import com.cvgenerator.repository.CvDraftRepository;
+import com.cvgenerator.repository.EmploymentRepository;
+import com.cvgenerator.repository.LanguageRepository;
+import com.cvgenerator.repository.SkillCategoryRepository;
+import com.cvgenerator.repository.SkillRepository;
+import com.cvgenerator.repository.UserRepository;
 import com.cvgenerator.service.dto.CvDTO;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
+import java.time.YearMonth;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
-import java.util.Arrays;
-import java.time.YearMonth;
-import java.util.Map;
-import java.util.HashMap;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 @Service
+@RequiredArgsConstructor
 public class CvService {
+    private static final List<String> MONTHS = List.of(
+            "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+            "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre");
 
-    @Autowired
-    private CvDraftRepository cvDraftRepository;
-
-    @Autowired
-    private UserRepository userRepository;
-
-    @Autowired
-    private EmploymentRepository employmentRepository;
-
-    @Autowired
-    private AcademicFormationRepository academicFormationRepository;
-
-    @Autowired
-    private LanguageRepository languageRepository;
-
-    @Autowired
-    private CertificationRepository certificationRepository;
-
-    @Autowired
-    private SkillRepository skillRepository;
-
-    @Autowired
-    private SkillCategoryRepository skillCategoryRepository;
-
-
-    private final ObjectMapper objectMapper = new ObjectMapper();
-
-    private static final Map<String, Integer> MONTH_MAP = new HashMap<>();
-    static {
-        MONTH_MAP.put("Enero", 1);
-        MONTH_MAP.put("Febrero", 2);
-        MONTH_MAP.put("Marzo", 3);
-        MONTH_MAP.put("Abril", 4);
-        MONTH_MAP.put("Mayo", 5);
-        MONTH_MAP.put("Junio", 6);
-        MONTH_MAP.put("Julio", 7);
-        MONTH_MAP.put("Agosto", 8);
-        MONTH_MAP.put("Septiembre", 9);
-        MONTH_MAP.put("Octubre", 10);
-        MONTH_MAP.put("Noviembre", 11);
-        MONTH_MAP.put("Diciembre", 12);
-    }
+    private final CvDraftRepository cvDraftRepository;
+    private final UserRepository userRepository;
+    private final EmploymentRepository employmentRepository;
+    private final AcademicFormationRepository academicFormationRepository;
+    private final LanguageRepository languageRepository;
+    private final CertificationRepository certificationRepository;
+    private final SkillRepository skillRepository;
+    private final SkillCategoryRepository skillCategoryRepository;
+    private final CvDraftMapper mapper;
 
     @Transactional(readOnly = true)
     public CvDTO getMyCv(String email) {
         User user = userRepository.findByEmail(email)
-            .orElseThrow(() -> new IllegalArgumentException("User not found"));
-        
-        Optional<CvDraft> draftOpt = cvDraftRepository.findByUserId(user.getId());
-        
-        if (draftOpt.isEmpty()) {
-            return new CvDTO();
-        }
-
-        CvDraft draft = draftOpt.get();
-        CvDTO dto = new CvDTO();
-
-        // Map Template Type
-        if (draft.getTemplateType() != null) {
-            dto.setTemplateType(draft.getTemplateType());
-        } else {
-            dto.setTemplateType("ORIGINAL");
-        }
-
-        // Map Header
-        dto.getHeader().setName(draft.getHeaderName() != null ? draft.getHeaderName() : "");
-        dto.getHeader().setTitle(draft.getHeaderTitle() != null ? draft.getHeaderTitle() : "");
-        dto.getHeader().setEmail(draft.getHeaderEmail() != null ? draft.getHeaderEmail() : "");
-        dto.getHeader().setPhone(draft.getHeaderPhone() != null ? draft.getHeaderPhone() : "");
-        dto.getHeader().setLinkedin(draft.getHeaderLinkedin() != null ? draft.getHeaderLinkedin() : "");
-        dto.getHeader().setLocation(draft.getHeaderLocation() != null ? draft.getHeaderLocation() : "");
-        dto.getHeader().setPhotoUrl(draft.getHeaderPhotoUrl() != null ? draft.getHeaderPhotoUrl() : "");
-        dto.getHeader().setIncludePhoto(draft.getIncludePhoto() != null ? draft.getIncludePhoto() : true);
-
-        // Map Skills from categories
-        if (draft.getSkills() != null) {
-            String languages = draft.getSkills().stream().filter(s -> "Lenguajes".equals(s.getCategory().getName())).map(Skill::getName).collect(Collectors.joining(", "));
-            String databases = draft.getSkills().stream().filter(s -> "Bases de Datos".equals(s.getCategory().getName())).map(Skill::getName).collect(Collectors.joining(", "));
-            String technologies = draft.getSkills().stream().filter(s -> "Tecnologías & Frameworks".equals(s.getCategory().getName())).map(Skill::getName).collect(Collectors.joining(", "));
-            String testing = draft.getSkills().stream().filter(s -> "Testing & QA".equals(s.getCategory().getName())).map(Skill::getName).collect(Collectors.joining(", "));
-            String tools = draft.getSkills().stream().filter(s -> "Herramientas".equals(s.getCategory().getName())).map(Skill::getName).collect(Collectors.joining(", "));
-            
-            dto.getSkills().setLanguages(languages);
-            dto.getSkills().setDatabases(databases);
-            dto.getSkills().setTechnologies(technologies);
-            dto.getSkills().setTesting(testing);
-            dto.getSkills().setTools(tools);
-        }
-
-        // Map Experience
-        if (draft.getEmployments() != null) {
-            for (Employment emp : draft.getEmployments()) {
-                CvDTO.Experience expDto = new CvDTO.Experience();
-                expDto.setId(emp.getId() != null ? emp.getId().toString() : "");
-                expDto.setCompany(emp.getCompany() != null ? emp.getCompany() : "");
-                expDto.setStartMonth(emp.getStartMonth() != null ? emp.getStartMonth() : "");
-                expDto.setStartYear(emp.getStartYear() != null ? emp.getStartYear() : "");
-                expDto.setEndMonth(emp.getEndMonth() != null ? emp.getEndMonth() : "");
-                expDto.setEndYear(emp.getEndYear() != null ? emp.getEndYear() : "");
-                expDto.setCurrent(emp.getIsCurrent() != null ? emp.getIsCurrent() : false);
-                expDto.setDescription(emp.getDescription() != null ? emp.getDescription() : "");
-                expDto.setTitle(emp.getRole() != null ? emp.getRole() : "");
-                expDto.setTags(parseList(emp.getTags()));
-                dto.getExperience().add(expDto);
-            }
-        }
-
-        // Map Education
-        if (draft.getAcademicFormations() != null) {
-            for (AcademicFormation edu : draft.getAcademicFormations()) {
-                CvDTO.Education eduDto = new CvDTO.Education();
-                eduDto.setId(edu.getId() != null ? edu.getId().toString() : "");
-                eduDto.setDegree(edu.getDegree() != null ? edu.getDegree() : "");
-                eduDto.setSchool(edu.getInstitution() != null ? edu.getInstitution() : "");
-                eduDto.setNote(edu.getNote() != null ? edu.getNote() : "");
-                eduDto.setTags(parseList(edu.getTags()));
-                dto.getEducation().add(eduDto);
-            }
-        }
-
-        // Map Languages
-        if (draft.getLanguages() != null) {
-            for (Language lang : draft.getLanguages()) {
-                CvDTO.Language langDto = new CvDTO.Language();
-                langDto.setId(lang.getId() != null ? lang.getId().toString() : "");
-                langDto.setName(lang.getLanguage() != null ? lang.getLanguage() : "");
-                langDto.setLevel(lang.getProficiency() != null ? lang.getProficiency() : "");
-                langDto.setPercentage(lang.getPercentage() != null ? lang.getPercentage() : 0);
-                dto.getLanguages().add(langDto);
-            }
-        }
-
-        // Map Certifications
-        if (draft.getCertifications() != null) {
-            for (Certification cert : draft.getCertifications()) {
-                CvDTO.Certification certDto = new CvDTO.Certification();
-                certDto.setId(cert.getId() != null ? cert.getId().toString() : "");
-                certDto.setTitle(cert.getTitle() != null ? cert.getTitle() : "");
-                certDto.setIssuer(cert.getIssuer() != null ? cert.getIssuer() : "");
-                certDto.setDate(cert.getDate() != null ? cert.getDate() : "");
-                dto.getCertifications().add(certDto);
-            }
-        }
-
-        return dto;
+                .orElseThrow(() -> new IllegalArgumentException("No se encontró la cuenta"));
+        return cvDraftRepository.findByUserId(user.getId())
+                .map(mapper::toDto)
+                .orElseGet(() -> {
+                    CvDTO blank = new CvDTO();
+                    blank.getHeader().setName(CvDraftMapper.text(user.getFullName()));
+                    blank.getHeader().setEmail(user.getEmail());
+                    return blank;
+                });
     }
 
     @Transactional
-    public void saveMyCv(String email, CvDTO dto) {
-        User user = userRepository.findByEmail(email)
-            .orElseThrow(() -> new IllegalArgumentException("User not found"));
+    public CvDTO saveMyCv(String email, CvDTO dto) {
+        if (dto.getHeader() == null || (dto.getSkills() == null && dto.getSkillGroups() == null)) {
+            throw new IllegalArgumentException("Se requieren el encabezado y las habilidades");
+        }
 
-        CvDraft draft = cvDraftRepository.findByUserId(user.getId()).orElse(new CvDraft());
+        // The account already exists when its first draft is saved.
+        User user = userRepository.findByEmailForUpdate(email)
+                .orElseThrow(() -> new IllegalArgumentException("No se encontró la cuenta"));
+        CvDraft draft = cvDraftRepository.findByUserId(user.getId()).orElseGet(CvDraft::new);
         draft.setUser(user);
-        draft.setTitle(dto.getHeader().getName() + " CV");
-        
-        // Map Template Type
-        draft.setTemplateType(dto.getTemplateType() != null ? dto.getTemplateType() : "ORIGINAL");
-
-        // Map Header
-        draft.setHeaderName(dto.getHeader().getName());
-        draft.setHeaderTitle(dto.getHeader().getTitle());
-        draft.setHeaderEmail(dto.getHeader().getEmail());
-        draft.setHeaderPhone(dto.getHeader().getPhone());
-        draft.setHeaderLinkedin(dto.getHeader().getLinkedin());
-        draft.setHeaderLocation(dto.getHeader().getLocation());
-        draft.setHeaderPhotoUrl(dto.getHeader().getPhotoUrl());
-        draft.setIncludePhoto(dto.getHeader().isIncludePhoto());
-
-        // Process Skills to Master Pool
-        draft.getSkills().clear();
-        processAndAddSkills(dto.getSkills().getLanguages(), "Lenguajes", user, draft);
-        processAndAddSkills(dto.getSkills().getDatabases(), "Bases de Datos", user, draft);
-        processAndAddSkills(dto.getSkills().getTechnologies(), "Tecnologías & Frameworks", user, draft);
-        processAndAddSkills(dto.getSkills().getTesting(), "Testing & QA", user, draft);
-        processAndAddSkills(dto.getSkills().getTools(), "Herramientas", user, draft);
-
-        // Process Experience to Master Pool
-        draft.getEmployments().clear();
-        if (dto.getExperience() != null) {
-            for (CvDTO.Experience expDto : dto.getExperience()) {
-                validateDates(expDto.getStartMonth(), expDto.getStartYear(), expDto.getEndMonth(), expDto.getEndYear(), expDto.isCurrent());
-                
-                Employment emp = new Employment();
-                if (expDto.getId() != null && !expDto.getId().isEmpty()) {
-                    try {
-                        emp = employmentRepository.findById(Long.parseLong(expDto.getId())).orElse(new Employment());
-                    } catch (NumberFormatException e) {
-                        // Es un ID nuevo del frontend (ej. 'exp-1'), lo tratamos como nuevo
-                    }
-                }
-                emp.setUser(user);
-                emp.setCompany(expDto.getCompany());
-                emp.setRole(expDto.getTitle());
-                emp.setStartMonth(expDto.getStartMonth());
-                emp.setStartYear(expDto.getStartYear());
-                emp.setEndMonth(expDto.getEndMonth());
-                emp.setEndYear(expDto.getEndYear());
-                emp.setIsCurrent(expDto.isCurrent());
-                emp.setDescription(expDto.getDescription());
-                emp.setTags(toJsonString(expDto.getTags()));
-                employmentRepository.save(emp);
-                draft.getEmployments().add(emp);
-            }
-        }
-
-        // Process Education to Master Pool
-        draft.getAcademicFormations().clear();
-        if (dto.getEducation() != null) {
-            for (CvDTO.Education eduDto : dto.getEducation()) {
-                AcademicFormation edu = new AcademicFormation();
-                if (eduDto.getId() != null && !eduDto.getId().isEmpty()) {
-                    try {
-                        edu = academicFormationRepository.findById(Long.parseLong(eduDto.getId())).orElse(new AcademicFormation());
-                    } catch (NumberFormatException e) {
-                        // Es un ID nuevo
-                    }
-                }
-                edu.setUser(user);
-                edu.setDegree(eduDto.getDegree());
-                edu.setInstitution(eduDto.getSchool());
-                edu.setNote(eduDto.getNote());
-                edu.setTags(toJsonString(eduDto.getTags()));
-                academicFormationRepository.save(edu);
-                draft.getAcademicFormations().add(edu);
-            }
-        }
-
-        // Process Languages to Master Pool
-        draft.getLanguages().clear();
-        if (dto.getLanguages() != null) {
-            for (CvDTO.Language langDto : dto.getLanguages()) {
-                Language lang = new Language();
-                if (langDto.getId() != null && !langDto.getId().isEmpty()) {
-                    try {
-                        lang = languageRepository.findById(Long.parseLong(langDto.getId())).orElse(new Language());
-                    } catch (NumberFormatException e) {
-                        // Es un ID nuevo
-                    }
-                }
-                lang.setUser(user);
-                lang.setLanguage(langDto.getName());
-                lang.setProficiency(langDto.getLevel());
-                lang.setPercentage(langDto.getPercentage());
-                languageRepository.save(lang);
-                draft.getLanguages().add(lang);
-            }
-        }
-
-        // Process Certifications to Master Pool
-        draft.getCertifications().clear();
-        if (dto.getCertifications() != null) {
-            for (CvDTO.Certification certDto : dto.getCertifications()) {
-                Certification cert = new Certification();
-                if (certDto.getId() != null && !certDto.getId().isEmpty()) {
-                    try {
-                        cert = certificationRepository.findById(Long.parseLong(certDto.getId())).orElse(new Certification());
-                    } catch (NumberFormatException e) {
-                        // Es un ID nuevo
-                    }
-                }
-                cert.setUser(user);
-                cert.setTitle(certDto.getTitle());
-                cert.setIssuer(certDto.getIssuer());
-                cert.setDate(certDto.getDate());
-                certificationRepository.save(cert);
-                draft.getCertifications().add(cert);
-            }
-        }
-
-        cvDraftRepository.save(draft);
+        mapper.updateDetails(draft, dto);
+        if (dto.getSkillGroups() == null) replaceSkills(draft, dto.getSkills(), user);
+        replaceItems(draft.getEmployments(), dto.getExperience(), entry -> saveEmployment(entry, user));
+        replaceItems(draft.getAcademicFormations(), dto.getEducation(), entry -> saveEducation(entry, user));
+        replaceItems(draft.getLanguages(), dto.getLanguages(), entry -> saveLanguage(entry, user));
+        replaceItems(draft.getCertifications(), dto.getCertifications(), entry -> saveCertification(entry, user));
+        return mapper.toDto(cvDraftRepository.save(draft));
     }
 
-    private void processAndAddSkills(String skillsStr, String categoryName, User user, CvDraft draft) {
-        if (skillsStr == null || skillsStr.trim().isEmpty()) return;
-        
-        SkillCategory category = skillCategoryRepository.findByName(categoryName).orElse(null);
-        if (category == null) return;
+    private Employment saveEmployment(CvDTO.Experience entry, User user) {
+        Employment employment = findOrCreate(entry.getId(), "exp-",
+                id -> employmentRepository.findByIdAndUserId(id, user.getId()), Employment::new);
+        validateDates(entry, employment);
+        employment.setUser(user);
+        employment.setCompany(CvDraftMapper.text(entry.getCompany()));
+        employment.setRole(CvDraftMapper.text(entry.getTitle()));
+        employment.setStartMonth(entry.getStartMonth());
+        employment.setStartYear(entry.getStartYear());
+        employment.setEndMonth(entry.getEndMonth());
+        employment.setEndYear(entry.getEndYear());
+        employment.setIsCurrent(entry.isCurrent());
+        employment.setDescription(entry.getDescription());
+        employment.setTags(mapper.writeTags(entry.getTags()));
+        return employmentRepository.save(employment);
+    }
 
-        List<String> skillNames = Arrays.stream(skillsStr.split(","))
-            .map(String::trim)
-            .filter(s -> !s.isEmpty())
-            .collect(Collectors.toList());
+    private AcademicFormation saveEducation(CvDTO.Education entry, User user) {
+        AcademicFormation formation = findOrCreate(entry.getId(), "edu-",
+                id -> academicFormationRepository.findByIdAndUserId(id, user.getId()), AcademicFormation::new);
+        formation.setUser(user);
+        formation.setDegree(CvDraftMapper.text(entry.getDegree()));
+        formation.setInstitution(CvDraftMapper.text(entry.getSchool()));
+        if (entry.getStatus() != null || entry.getStartYear() != null || entry.getStartMonth() != null
+                || entry.getEndYear() != null || entry.getEndMonth() != null) {
+            String status = CvDraftMapper.text(entry.getStatus());
+            if (!List.of("", "CURRENT", "COMPLETED", "PAUSED").contains(status)) {
+                throw new IllegalArgumentException("Selecciona un estado válido para la formación académica");
+            }
+            validatePeriod(entry.getStartMonth(), entry.getStartYear(), entry.getEndMonth(), entry.getEndYear(),
+                    "CURRENT".equals(status) || "PAUSED".equals(status));
+            formation.setStartMonth(entry.getStartMonth());
+            formation.setStartYear(entry.getStartYear());
+            formation.setEndMonth(entry.getEndMonth());
+            formation.setEndYear(entry.getEndYear());
+            formation.setStatus(status);
+        }
+        if (entry.getIncludeInCv() != null) formation.setIncludeInCv(entry.getIncludeInCv());
+        formation.setNote(entry.getNote());
+        formation.setTags(mapper.writeTags(entry.getTags()));
+        return academicFormationRepository.save(formation);
+    }
 
-        for (String name : skillNames) {
-            Skill skill = skillRepository.findByNameAndUserIdAndCategoryId(name, user.getId(), category.getId())
-                .orElseGet(() -> {
-                    Skill newSkill = new Skill();
-                    newSkill.setName(name);
-                    newSkill.setUser(user);
-                    newSkill.setCategory(category);
-                    return skillRepository.save(newSkill);
-                });
-            draft.getSkills().add(skill);
+    private Language saveLanguage(CvDTO.Language entry, User user) {
+        Language language = findOrCreate(entry.getId(), "lang-",
+                id -> languageRepository.findByIdAndUserId(id, user.getId()), Language::new);
+        language.setUser(user);
+        language.setLanguage(CvDraftMapper.text(entry.getName()));
+        language.setProficiency(entry.getLevel());
+        language.setPercentage(entry.getPercentage());
+        return languageRepository.save(language);
+    }
+
+    private Certification saveCertification(CvDTO.Certification entry, User user) {
+        Certification certification = findOrCreate(entry.getId(), "cert-",
+                id -> certificationRepository.findByIdAndUserId(id, user.getId()), Certification::new);
+        certification.setUser(user);
+        certification.setTitle(CvDraftMapper.text(entry.getTitle()));
+        certification.setIssuer(CvDraftMapper.text(entry.getIssuer()));
+        certification.setDate(CvDraftMapper.text(entry.getDate()));
+        if (entry.getIncludeInCv() != null) certification.setIncludeInCv(entry.getIncludeInCv());
+        return certificationRepository.save(certification);
+    }
+
+    private static <Item, Entry> void replaceItems(
+            List<Item> target, List<Entry> entries, Function<Entry, Item> save) {
+        target.clear();
+        if (entries == null) {
+            return;
+        }
+        for (Entry entry : entries) {
+            if (entry == null) {
+                throw new IllegalArgumentException("Hay un elemento vacío en el CV");
+            }
+            Item item = save.apply(entry);
+            if (target.contains(item)) {
+                throw new IllegalArgumentException("Hay un elemento repetido en el CV");
+            }
+            target.add(item);
         }
     }
 
-    private List<String> parseList(String json) {
-        if (json == null || json.trim().isEmpty()) {
-            return new ArrayList<>();
+    private static <Item> Item findOrCreate(
+            String id, String temporaryPrefix, Function<Long, Optional<Item>> findOwned, Supplier<Item> create) {
+        if (id == null || id.isBlank() || id.startsWith(temporaryPrefix)) {
+            return create.get();
         }
         try {
-            return objectMapper.readValue(json, new TypeReference<List<String>>() {});
-        } catch (JsonProcessingException e) {
-            return new ArrayList<>();
-        }
-    }
-
-    private String toJsonString(List<String> list) {
-        if (list == null) return "[]";
-        try {
-            return objectMapper.writeValueAsString(list);
-        } catch (JsonProcessingException e) {
-            return "[]";
-        }
-    }
-
-    private void validateDates(String startMonth, String startYear, String endMonth, String endYear, boolean isCurrent) {
-        if (isCurrent) return;
-
-        try {
-            if (startMonth == null || startMonth.isEmpty() || startYear == null || startYear.isEmpty() ||
-                endMonth == null || endMonth.isEmpty() || endYear == null || endYear.isEmpty()) {
-                return; // Skip validation if fields are incomplete
-            }
-
-            Integer sMonth = MONTH_MAP.get(startMonth);
-            Integer eMonth = MONTH_MAP.get(endMonth);
-
-            if (sMonth != null && eMonth != null) {
-                YearMonth startDate = YearMonth.of(Integer.parseInt(startYear), sMonth);
-                YearMonth endDate = YearMonth.of(Integer.parseInt(endYear), eMonth);
-
-                if (endDate.isBefore(startDate)) {
-                    throw new IllegalArgumentException("Invalid chronological dates: End date cannot be before Start date");
-                }
-            }
+            return findOwned.apply(Long.parseLong(id))
+                    .orElseThrow(() -> new IllegalArgumentException("No se encontró un elemento del CV"));
         } catch (NumberFormatException e) {
-            // Ignored if year is not a valid number
+            throw new IllegalArgumentException("El identificador de un elemento del CV no es válido", e);
         }
+    }
+
+    private void replaceSkills(CvDraft draft, CvDTO.Skills skills, User user) {
+        draft.getSkills().clear();
+        addSkills(draft, skills.getLanguages(), CvDraftMapper.LANGUAGES, user);
+        addSkills(draft, skills.getDatabases(), CvDraftMapper.DATABASES, user);
+        addSkills(draft, skills.getTechnologies(), CvDraftMapper.TECHNOLOGIES, user);
+        addSkills(draft, skills.getTesting(), CvDraftMapper.TESTING, user);
+        addSkills(draft, skills.getTools(), CvDraftMapper.TOOLS, user);
+    }
+
+    private void addSkills(CvDraft draft, String csv, String categoryName, User user) {
+        if (csv == null || csv.isBlank()) {
+            return;
+        }
+        SkillCategory category = skillCategoryRepository.findByName(categoryName)
+                .orElseThrow(() -> new IllegalStateException("Falta la categoría de habilidades " + categoryName));
+        List<String> names = Arrays.stream(csv.split(","))
+                .map(String::trim)
+                .filter(name -> !name.isEmpty())
+                .distinct()
+                .toList();
+        for (String name : names) {
+            Skill skill = skillRepository.findFirstByNameAndUserIdAndCategoryIdOrderByIdAsc(
+                            name, user.getId(), category.getId())
+                    .orElseGet(() -> skillRepository.save(new Skill(null, user, category, name)));
+            // MySQL may resolve names that differ only in case or accent to the same row.
+            if (!draft.getSkills().contains(skill)) {
+                draft.getSkills().add(skill);
+            }
+        }
+    }
+
+    private static void validateDates(CvDTO.Experience entry, Employment existing) {
+        if (existing.getId() != null
+                && CvDraftMapper.text(existing.getStartMonth()).equals(CvDraftMapper.text(entry.getStartMonth()))
+                && CvDraftMapper.text(existing.getStartYear()).equals(CvDraftMapper.text(entry.getStartYear()))
+                && CvDraftMapper.text(existing.getEndMonth()).equals(CvDraftMapper.text(entry.getEndMonth()))
+                && CvDraftMapper.text(existing.getEndYear()).equals(CvDraftMapper.text(entry.getEndYear()))
+                && Boolean.TRUE.equals(existing.getIsCurrent()) == entry.isCurrent()) {
+            return;
+        }
+
+        validatePeriod(entry.getStartMonth(), entry.getStartYear(), entry.getEndMonth(), entry.getEndYear(), entry.isCurrent());
+    }
+
+    private static void validatePeriod(String startMonth, String startYear, String endMonth, String endYear, boolean current) {
+        YearMonth start = monthAndYear(startMonth, startYear);
+        if (current) {
+            return;
+        }
+        YearMonth end = monthAndYear(endMonth, endYear);
+        boolean reversedYears = startYear != null && !startYear.isBlank() && endYear != null && !endYear.isBlank()
+                && endYear.compareTo(startYear) < 0;
+        if (reversedYears || (start != null && end != null && end.isBefore(start))) {
+            throw new IllegalArgumentException("La fecha de fin no puede ser anterior a la de inicio");
+        }
+    }
+
+    private static YearMonth monthAndYear(String month, String year) {
+        boolean hasMonth = month != null && !month.isBlank();
+        boolean hasYear = year != null && !year.isBlank();
+        int monthNumber = hasMonth ? MONTHS.indexOf(month) + 1 : 0;
+        if (hasMonth && monthNumber == 0) {
+            throw new IllegalArgumentException("Selecciona un mes válido");
+        }
+        if (hasYear && !year.matches("[0-9]{4}")) {
+            throw new IllegalArgumentException("Escribe un año de cuatro cifras");
+        }
+        return hasMonth && hasYear ? YearMonth.of(Integer.parseInt(year), monthNumber) : null;
     }
 }

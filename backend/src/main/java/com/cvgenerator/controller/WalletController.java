@@ -70,10 +70,9 @@ public class WalletController {
                 "message", "Crédito consumido exitosamente",
                 "downloadCredits", user.getDownloadCredits()
             ));
+        } catch (WalletService.InsufficientCreditsException e) {
+            return ResponseEntity.status(402).body(Map.of("error", "Payment Required"));
         } catch (Exception e) {
-            if (e.getMessage().equals("Insufficient credits")) {
-                return ResponseEntity.status(402).body(Map.of("error", "Payment Required"));
-            }
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }

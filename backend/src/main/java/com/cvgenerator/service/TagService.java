@@ -23,7 +23,14 @@ public class TagService {
 
     @Transactional(readOnly = true)
     public List<TagDTO> getAllTags(String email) {
-        User user = userRepository.findByEmail(email).orElseThrow(() -> new IllegalArgumentException("User not found"));
+        if (email == null) {
+            return new java.util.ArrayList<>();
+        }
+        java.util.Optional<User> userOpt = userRepository.findByEmail(email);
+        if (userOpt.isEmpty()) {
+            return new java.util.ArrayList<>();
+        }
+        User user = userOpt.get();
         return tagRepository.findByUserId(user.getId()).stream().map(this::mapToDTO).collect(Collectors.toList());
     }
 

@@ -7,6 +7,7 @@ import lombok.AllArgsConstructor;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 @Data
@@ -23,7 +24,9 @@ public class CvDTO {
     
     @Builder.Default
     private Skills skills = new Skills();
-    
+
+    private List<SkillGroup> skillGroups;
+
     @Builder.Default
     private List<Experience> experience = new ArrayList<>();
     
@@ -43,6 +46,7 @@ public class CvDTO {
         private String email = "";
         private String phone = "";
         private String linkedin = "";
+        private String gitUrl;
         private String location = "";
         private String photoUrl = "";
         private boolean includePhoto = true;
@@ -57,6 +61,8 @@ public class CvDTO {
         private String tools = "";
     }
 
+    public record SkillGroup(String id, String title, String content, List<String> tags) {}
+
     @Data
     public static class Experience {
         private String id;
@@ -68,7 +74,8 @@ public class CvDTO {
         private String endYear;
         
         @JsonProperty("isCurrent")
-        private boolean isCurrent;
+        @JsonAlias("current")
+        private boolean current;
         
         private String description;
         private List<String> tags = new ArrayList<>();
@@ -80,6 +87,12 @@ public class CvDTO {
         private String degree;
         private String school;
         private String note;
+        private String startMonth;
+        private String startYear;
+        private String endMonth;
+        private String endYear;
+        private String status;
+        private Boolean includeInCv;
         private List<String> tags = new ArrayList<>();
     }
 
@@ -97,5 +110,6 @@ public class CvDTO {
         private String title;
         private String issuer;
         private String date;
+        private Boolean includeInCv;
     }
 }

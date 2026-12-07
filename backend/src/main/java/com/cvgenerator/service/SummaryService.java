@@ -8,125 +8,118 @@ import com.cvgenerator.repository.TagRepository;
 import com.cvgenerator.repository.UserRepository;
 import com.cvgenerator.service.dto.SummaryDTO;
 import com.cvgenerator.service.dto.TagDTO;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.stream.Collectors;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class SummaryService {
-
-    @Autowired
-    private SummaryRepository summaryRepository;
-
-    @Autowired
-    private UserRepository userRepository;
-
-    @Autowired
-    private TagRepository tagRepository;
+    private final SummaryRepository summaryRepository;
+    private final UserRepository userRepository;
+    private final TagRepository tagRepository;
 
     @Transactional(readOnly = true)
     public List<SummaryDTO> getMySummaries(String email) {
-        User user = userRepository.findByEmail(email).orElseThrow(() -> new IllegalArgumentException("User not found"));
-        return summaryRepository.findByUserId(user.getId()).stream().map(this::mapToDTO).collect(Collectors.toList());
+        return userRepository.findByEmail(email)
+                .map(user -> summaryRepository.findByUserId(user.getId()).stream().map(this::toDto).toList())
+                .orElseGet(List::of);
     }
 
     @Transactional
     public SummaryDTO createSummary(String email, SummaryDTO dto) {
-        User user = userRepository.findByEmail(email).orElseThrow(() -> new IllegalArgumentException("User not found"));
-        
+        User user = lockAccount(email);
         Summary summary = new Summary();
         summary.setUser(user);
-        summary.setContent(dto.getContent());
-        summary.setActive(dto.isActive());
-        
-        if (dto.isActive()) {
-            deactivateOtherSummaries(user.getId());
-        }
-
-        if (dto.getTags() != null) {
-            summary.setTags(dto.getTags().stream()
-                .filter(t -> t.getId() != null)
-                .map(t -> tagRepository.findById(t.getId()).orElse(null))
-                .filter(t -> t != null)
-                .collect(Collectors.toList()));
-        }
-
-        summary = summaryRepository.save(summary);
-        return mapToDTO(summary);
+        applyChanges(summary, dto);
+        return toDto(summaryRepository.save(summary));
     }
 
     @Transactional
-    public SummaryDTO updateSummary(String email, @org.springframework.lang.NonNull Long id, SummaryDTO dto) {
-        User user = userRepository.findByEmail(email).orElseThrow(() -> new IllegalArgumentException("User not found"));
-        Summary summary = summaryRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Summary not found"));
+    public SummaryDTO updateSummary(String email, Long id, SummaryDTO dto) {
+        User user = lockAccount(email);
+        Summary summary = findSummary(id, user);
+        applyChanges(summary, dto);
+        return toDto(summary);
+    }
 
-        if (!summary.getUser().getId().equals(user.getId())) {
-            throw new IllegalArgumentException("Unauthorized");
-        }
+    @Transactional
+    public void deleteSummary(String email, Long id) {
+        User user = lockAccount(email);
+        summaryRepository.delete(findSummary(id, user));
+    }
 
+    private void applyChanges(Summary summary, SummaryDTO dto) {
+        Long ownerId = summary.getUser().getId();
         if (dto.getContent() != null) {
             summary.setContent(dto.getContent());
         }
-
-        if (dto.isActive() && !summary.isActive()) {
-            deactivateOtherSummaries(user.getId());
-        }
-        
-        summary.setActive(dto.isActive());
-
         if (dto.getTags() != null) {
-            summary.setTags(dto.getTags().stream()
-                .filter(t -> t.getId() != null)
-                .map(t -> tagRepository.findById(t.getId()).orElse(null))
-                .filter(t -> t != null)
-                .collect(Collectors.toList()));
+            List<Tag> tags = findTags(dto.getTags(), ownerId);
+            summary.getTags().clear();
+            summary.getTags().addAll(tags);
         }
-
-        summary = summaryRepository.save(summary);
-        return mapToDTO(summary);
+        if (dto.isActive()) {
+            summaryRepository.findByUserIdAndIsActiveTrue(ownerId)
+                    .forEach(other -> other.setActive(false));
+        }
+        summary.setActive(dto.isActive());
     }
 
-    @Transactional
-    public void deleteSummary(String email, @org.springframework.lang.NonNull Long id) {
-        User user = userRepository.findByEmail(email).orElseThrow(() -> new IllegalArgumentException("User not found"));
-        Summary summary = summaryRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Summary not found"));
-
-        if (!summary.getUser().getId().equals(user.getId())) {
-            throw new IllegalArgumentException("Unauthorized");
+    private List<Tag> findTags(List<TagDTO> dtos, Long ownerId) {
+        List<Long> ids = dtos.stream()
+                .filter(Objects::nonNull)
+                .map(TagDTO::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (ids.isEmpty()) {
+            return List.of();
         }
-        summaryRepository.delete(summary);
+        Map<Long, Tag> owned = tagRepository.findByUserIdAndIdIn(ownerId, ids).stream()
+                .collect(Collectors.toMap(Tag::getId, Function.identity()));
+        List<Tag> result = new ArrayList<>();
+        for (Long id : ids) {
+            Tag tag = owned.get(id);
+            if (tag == null) {
+                throw new IllegalArgumentException("No se encontró una etiqueta del resumen");
+            }
+            result.add(tag);
+        }
+        return result;
     }
 
-    private void deactivateOtherSummaries(Long userId) {
-        List<Summary> activeSummaries = summaryRepository.findByUserId(userId).stream()
-            .filter(Summary::isActive)
-            .collect(Collectors.toList());
-        
-        for (Summary active : activeSummaries) {
-            active.setActive(false);
-            summaryRepository.save(active);
-        }
+    private User lockAccount(String email) {
+        return userRepository.findByEmailForUpdate(email)
+                .orElseThrow(() -> new IllegalArgumentException("No se encontró la cuenta"));
     }
 
-    private SummaryDTO mapToDTO(Summary summary) {
+    private Summary findSummary(Long id, User user) {
+        return summaryRepository.findByIdAndUserId(id, user.getId())
+                .orElseThrow(() -> new IllegalArgumentException("No se encontró el resumen"));
+    }
+
+    private SummaryDTO toDto(Summary summary) {
+        Long ownerId = summary.getUser().getId();
         SummaryDTO dto = new SummaryDTO();
         dto.setId(summary.getId());
         dto.setContent(summary.getContent());
         dto.setActive(summary.isActive());
-        
-        if (summary.getTags() != null) {
-            dto.setTags(summary.getTags().stream().map(this::mapTagToDTO).collect(Collectors.toList()));
-        } else {
-            dto.setTags(new ArrayList<>());
-        }
+        dto.setTags(summary.getTags().stream()
+                .filter(tag -> ownerId.equals(tag.getUser().getId()))
+                .map(this::toTagDto)
+                .toList());
         return dto;
     }
 
-    private TagDTO mapTagToDTO(Tag tag) {
+    private TagDTO toTagDto(Tag tag) {
         TagDTO dto = new TagDTO();
         dto.setId(tag.getId());
         dto.setName(tag.getTagName());

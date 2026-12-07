@@ -1,9 +1,14 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { API_URL } from "@/lib/config";
+import { readApiJson } from "@/lib/api-response";
+import type { CvPeriod } from "@/lib/cv-fields";
+import { reconcileCvItemIds } from "@/lib/cv-persistence";
+import { useAuthStore } from "./useAuthStore";
 
 export interface ExperienceItem {
     id: string;
+    editorKey?: string;
     company: string;
     startMonth: string;
     startYear: string;
@@ -15,12 +20,21 @@ export interface ExperienceItem {
     tags: string[]; // e.g., ["Backend", "Docencia"]
 }
 
-export interface EducationItem {
+export interface EducationItem extends CvPeriod {
     id: string;
     degree: string;
     school: string;
     note: string;
+    status?: string;
+    includeInCv?: boolean;
     tags?: string[];
+}
+
+export interface SkillGroup {
+    id: string;
+    title: string;
+    content: string;
+    tags?: string[] | null;
 }
 
 export interface CertificationItem {
@@ -28,6 +42,7 @@ export interface CertificationItem {
     title: string;
     issuer: string;
     date: string;
+    includeInCv?: boolean;
 }
 
 export interface TagItem {
@@ -58,6 +73,7 @@ export interface CVData {
         email: string;
         phone: string;
         linkedin: string;
+        gitUrl?: string;
         location: string;
         photoUrl: string;
         includePhoto: boolean;
@@ -69,6 +85,7 @@ export interface CVData {
         testing: string;
         tools: string;
     };
+    skillGroups?: SkillGroup[] | null;
     experience: ExperienceItem[];
     education: EducationItem[];
     certifications: CertificationItem[];
@@ -77,394 +94,334 @@ export interface CVData {
 
 export interface CvStore {
     data: CVData;
+    ownerId?: number;
+    exportTags: string[];
+    setExportTags: (tags: string[]) => void;
     isHydrating: boolean;
     updateTemplateType: (templateType: 'ORIGINAL' | 'HARVARD' | 'FAANG') => void;
     updateHeader: (field: keyof CVData['header'], value: string | boolean) => void;
     summaries: SummaryItem[];
-    setSummaries: (summaries: SummaryItem[]) => void;
     addSummary: (summary: SummaryItem) => void;
     updateSummary: (id: number, updatedItem: Partial<SummaryItem>) => void;
     removeSummary: (id: number) => void;
-    setActiveSummary: (id: number) => void;
-    updateSkills: (field: keyof CVData['skills'], value: string) => void;
+    updateSkillGroups: (groups: SkillGroup[]) => void;
     addExperience: (item: ExperienceItem) => void;
     updateExperience: (id: string, updatedItem: Partial<ExperienceItem>) => void;
     removeExperience: (id: string) => void;
-    
+
     addEducation: (item: EducationItem) => void;
     updateEducation: (id: string, updatedItem: Partial<EducationItem>) => void;
     removeEducation: (id: string) => void;
-    
+
     addCertification: (item: CertificationItem) => void;
     updateCertification: (id: string, updatedItem: Partial<CertificationItem>) => void;
     removeCertification: (id: string) => void;
-    
+
     addLanguage: (item: LanguageItem) => void;
     updateLanguage: (id: string, updatedItem: Partial<LanguageItem>) => void;
     removeLanguage: (id: string) => void;
 
-    fetchMyCV: (token: string) => Promise<void>;
+    fetchWorkspace: (token: string) => Promise<boolean>;
     saveMyCV: (token: string) => Promise<boolean>;
-    fetchSummaries: (token: string) => Promise<void>;
     saveSummary: (token: string, summary: SummaryItem) => Promise<boolean>;
     deleteSummaryApi: (token: string, id: number) => Promise<boolean>;
     tags: TagItem[];
-    fetchTags: (token: string) => Promise<void>;
     createTag: (token: string, tag: Partial<TagItem>) => Promise<boolean>;
-    updateTag: (token: string, id: number, tag: Partial<TagItem>) => Promise<boolean>;
     deleteTagApi: (token: string, id: number) => Promise<boolean>;
     isSaving: boolean;
+    saveError?: string;
 }
+
+function createEmptyCv(): CVData {
+    return {
+        templateType: "ORIGINAL",
+        header: { name: "", email: "", title: "", phone: "", linkedin: "", gitUrl: "", location: "", photoUrl: "", includePhoto: true },
+        skills: { languages: "", databases: "", technologies: "", testing: "", tools: "" },
+        experience: [],
+        education: [],
+        certifications: [],
+        languages: [],
+    };
+}
+
+let lastSavedData: CVData | undefined;
+let saveQueue: Promise<boolean> = Promise.resolve(true);
 
 export const useCvStore = create<CvStore>()(
     persist(
         (set, get) => ({
             isHydrating: true,
-    data: {
-        templateType: 'ORIGINAL',
-        header: {
-            name: "José Demetrio Valencia Mota",
-            title: "Desarrollador Full Stack & Docente · QA · Backend · Salud Digital",
-            email: "jose.valencia.mota@gmail.com",
-            phone: "5580346121",
-            linkedin: "linkedin.com/in/jose-demetrio-valencia-mota",
-            location: "Azcapotzalco, CDMX",
-            photoUrl: "",
-            includePhoto: true
-        },
-        skills: {
-            languages: "Java, C#, PHP, SQL, Python, JavaScript (Angular), Swift, R, Visual Basic",
-            databases: "MySQL, MariaDB, SQL Server, Oracle",
-            technologies: "Angular, ASP.NET, Entity Framework, WhatsApp Cloud API, Webhooks, API REST",
-            testing: "Postman, UAT, Jira, Pruebas Funcionales y de Rendimiento",
-            tools: "Git, GitHub, GitLab, VS Code, DBeaver, Beekeeper Studio, XAMPP, Linux, DBT"
-        },
-        experience: [
-            {
-                id: "exp-1",
-                company: "BWR Soluciones Tecnológicas Especializadas",
-                startMonth: "Febrero",
-                startYear: "2026",
-                endMonth: "",
-                endYear: "",
-                isCurrent: true,
-                title: "Desarrollador Full Stack Junior",
-                description: "<ul><li>Desarrollo de módulos Full Stack (Angular + PHP + MySQL/MariaDB) para MATILDE, sistema hospitalario que gestiona médicos, laboratorio, facturación y patología.</li><li>Implementé lógica de Dirty Checking para validación de CURP/RFC, eliminando peticiones redundantes y reduciendo costo de tokens de API de identidad.</li></ul>",
-                tags: ["Actual", "Backend"]
-            },
-            {
-                id: "exp-2",
-                company: "UNAM FES Acatlán",
-                startMonth: "Febrero",
-                startYear: "2026",
-                endMonth: "Mayo",
-                endYear: "2026",
-                isCurrent: false,
-                title: "Profesor Adjunto — Metodología Scrum",
-                description: "<ul><li>Supervisé 3 equipos de desarrollo (16–20 personas c/u) bajo Scrum + Jira, con roles PO, Scrum Master y Developers.</li></ul>",
-                tags: ["Docencia", "Scrum"]
-            }
-        ],
-        education: [
-            {
-                id: "edu-1",
-                degree: "Licenciatura en Matemáticas Aplicadas y Computación",
-                school: "UNAM — FES Acatlán · 2021 – Presente",
-                note: "Mentoría de estudiantes (PIMAC). Participante activo en comunidad académica."
-            }
-        ],
-        certifications: [
-            {
-                id: "cert-1",
-                title: "2° Lugar — Concurso de Programación Competitiva",
-                issuer: "XIX Semana Académica MAC — UNAM FES Acatlán",
-                date: "Feb 2023"
-            },
-            {
-                id: "cert-2",
-                title: "Java Fundamentals & Database Foundations",
-                issuer: "Oracle Academy",
-                date: "Jun 2023"
-            }
-        ],
-        languages: [
-            { id: "lang-1", name: "Español", level: "Nativo", percentage: 100 },
-            { id: "lang-2", name: "Inglés Técnico", level: "Intermedio (70–80%)", percentage: 75 }
-        ]
-    },
-    updateTemplateType: (templateType) => set((state) => ({
-        data: { ...state.data, templateType }
-    })),
-    updateHeader: (field, value) => set((state) => ({
-        data: { ...state.data, header: { ...state.data.header, [field]: value } }
-    })),
-    summaries: [
-        {
-            id: 1,
-            content: "<p>Desarrollador Full Stack con experiencia en sistemas de Salud Digital (Angular, PHP, MySQL) y backend en C# (.NET). Experiencia en QA, integración de APIs gubernamentales (CURP, RFC, Cédulas SEP) y automatización de procesos. Logro cuantificado: reducción de proceso crítico de 5 minutos a 11 segundos.</p>",
-            isActive: true,
-            tags: [{ id: 1, name: "Full Stack", colorCode: "#3b82f6" }]
-        }
-    ],
-    setSummaries: (summaries) => set({ summaries }),
-    addSummary: (item) => set((state) => ({ summaries: [...state.summaries, item] })),
-    updateSummary: (id, updatedItem) => set((state) => ({
-        summaries: state.summaries.map(s => s.id === id ? { ...s, ...updatedItem } : s)
-    })),
-    removeSummary: (id) => set((state) => ({
-        summaries: state.summaries.filter(s => s.id !== id)
-    })),
-    setActiveSummary: (id) => set((state) => ({
-        summaries: state.summaries.map(s => s.id === id ? { ...s, isActive: true } : { ...s, isActive: false })
-    })),
-    updateSkills: (field, value) => set((state) => ({
-        data: { ...state.data, skills: { ...state.data.skills, [field]: value } }
-    })),
-    addExperience: (item) => set((state) => ({
-        data: { ...state.data, experience: [...state.data.experience, item] }
-    })),
-    updateExperience: (id, updatedItem) => set((state) => ({
-        data: {
-            ...state.data,
-            experience: state.data.experience.map(exp => exp.id === id ? { ...exp, ...updatedItem } : exp)
-        }
-    })),
-    removeExperience: (id) => set((state) => ({
-        data: {
-            ...state.data,
-            experience: state.data.experience.filter(exp => exp.id !== id)
-        }
-    })),
-    
-    addEducation: (item) => set((state) => ({
-        data: { ...state.data, education: [...state.data.education, item] }
-    })),
-    updateEducation: (id, updatedItem) => set((state) => ({
-        data: {
-            ...state.data,
-            education: state.data.education.map(edu => edu.id === id ? { ...edu, ...updatedItem } : edu)
-        }
-    })),
-    removeEducation: (id) => set((state) => ({
-        data: {
-            ...state.data,
-            education: state.data.education.filter(edu => edu.id !== id)
-        }
-    })),
+            exportTags: [],
+            setExportTags: (exportTags) => set({ exportTags }),
+            data: createEmptyCv(),
+            updateTemplateType: (templateType) => set((state) => ({
+                data: { ...state.data, templateType }
+            })),
+            updateHeader: (field, value) => set((state) => ({
+                data: { ...state.data, header: { ...state.data.header, [field]: value } }
+            })),
+            summaries: [],
+            addSummary: (item) => set((state) => ({ summaries: [...state.summaries, item] })),
+            updateSummary: (id, updatedItem) => set((state) => ({
+                summaries: state.summaries.map(s => s.id === id ? { ...s, ...updatedItem } : s)
+            })),
+            removeSummary: (id) => set((state) => ({
+                summaries: state.summaries.filter(s => s.id !== id)
+            })),
+            updateSkillGroups: (skillGroups) => set((state) => ({
+                data: { ...state.data, skillGroups }
+            })),
+            addExperience: (item) => set((state) => ({
+                data: { ...state.data, experience: [...state.data.experience, item] }
+            })),
+            updateExperience: (id, updatedItem) => set((state) => ({
+                data: {
+                    ...state.data,
+                    experience: state.data.experience.map(exp => exp.id === id ? { ...exp, ...updatedItem } : exp)
+                }
+            })),
+            removeExperience: (id) => set((state) => ({
+                data: {
+                    ...state.data,
+                    experience: state.data.experience.filter(exp => exp.id !== id)
+                }
+            })),
 
-    addCertification: (item) => set((state) => ({
-        data: { ...state.data, certifications: [...state.data.certifications, item] }
-    })),
-    updateCertification: (id, updatedItem) => set((state) => ({
-        data: {
-            ...state.data,
-            certifications: state.data.certifications.map(cert => cert.id === id ? { ...cert, ...updatedItem } : cert)
-        }
-    })),
-    removeCertification: (id) => set((state) => ({
-        data: {
-            ...state.data,
-            certifications: state.data.certifications.filter(cert => cert.id !== id)
-        }
-    })),
+            addEducation: (item) => set((state) => ({
+                data: { ...state.data, education: [...state.data.education, item] }
+            })),
+            updateEducation: (id, updatedItem) => set((state) => ({
+                data: {
+                    ...state.data,
+                    education: state.data.education.map(edu => edu.id === id ? { ...edu, ...updatedItem } : edu)
+                }
+            })),
+            removeEducation: (id) => set((state) => ({
+                data: {
+                    ...state.data,
+                    education: state.data.education.filter(edu => edu.id !== id)
+                }
+            })),
 
-    addLanguage: (item) => set((state) => ({
-        data: { ...state.data, languages: [...state.data.languages, item] }
-    })),
-    updateLanguage: (id, updatedItem) => set((state) => ({
-        data: {
-            ...state.data,
-            languages: state.data.languages.map(lang => lang.id === id ? { ...lang, ...updatedItem } : lang)
-        }
-    })),
-    removeLanguage: (id) => set((state) => ({
-        data: {
-            ...state.data,
-            languages: state.data.languages.filter(lang => lang.id !== id)
-        }
-    })),
-    fetchMyCV: async (token: string) => {
-        set({ isHydrating: true });
-        try {
-            const res = await fetch(`${API_URL}/api/cv/me`, {
-                headers: {
-                    "Authorization": `Bearer ${token}`
+            addCertification: (item) => set((state) => ({
+                data: { ...state.data, certifications: [...state.data.certifications, item] }
+            })),
+            updateCertification: (id, updatedItem) => set((state) => ({
+                data: {
+                    ...state.data,
+                    certifications: state.data.certifications.map(cert => cert.id === id ? { ...cert, ...updatedItem } : cert)
                 }
-            });
-            if (res.ok) {
-                const cvData = await res.json();
-                // If it's a completely new user, the backend returns empty structure.
-                // We merge or override the default mock data here.
-                if (cvData && cvData.header && cvData.header.name !== undefined) {
-                    set({ data: cvData, isHydrating: false });
-                } else {
-                    set({ isHydrating: false });
+            })),
+            removeCertification: (id) => set((state) => ({
+                data: {
+                    ...state.data,
+                    certifications: state.data.certifications.filter(cert => cert.id !== id)
                 }
-            } else {
-                set({ isHydrating: false });
-            }
-        } catch (error) {
-            console.error("Failed to fetch CV", error);
-            set({ isHydrating: false });
-        }
-    },
-    isSaving: false,
-    saveMyCV: async (token: string) => {
-        set({ isSaving: true });
-        try {
-            const res = await fetch(`${API_URL}/api/cv/me`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${token}`
-                },
-                body: JSON.stringify(get().data)
-            });
-            set({ isSaving: false });
-            return res.ok;
-        } catch (error) {
-            console.error("Failed to save CV", error);
-            set({ isSaving: false });
-            return false;
-        }
-    },
-    fetchSummaries: async (token: string) => {
-        try {
-            const res = await fetch(`${API_URL}/api/summaries`, {
-                headers: { "Authorization": `Bearer ${token}` }
-            });
-            if (res.ok) {
-                const summaries = await res.json();
-                if (summaries && summaries.length > 0) {
-                    set({ summaries });
+            })),
+
+            addLanguage: (item) => set((state) => ({
+                data: { ...state.data, languages: [...state.data.languages, item] }
+            })),
+            updateLanguage: (id, updatedItem) => set((state) => ({
+                data: {
+                    ...state.data,
+                    languages: state.data.languages.map(lang => lang.id === id ? { ...lang, ...updatedItem } : lang)
+                }
+            })),
+            removeLanguage: (id) => set((state) => ({
+                data: {
+                    ...state.data,
+                    languages: state.data.languages.filter(lang => lang.id !== id)
+                }
+            })),
+            fetchWorkspace: async (token: string) => {
+                set({ isHydrating: true, exportTags: [] });
+                try {
+                    const headers = { Authorization: `Bearer ${token}` };
+                    const [profile, summaryResponse, tagResponse] = await Promise.all([
+                        fetch(`${API_URL}/api/cv/me`, { headers }),
+                        fetch(`${API_URL}/api/summaries`, { headers }),
+                        fetch(`${API_URL}/api/tags`, { headers }),
+                    ]);
+                    if (!profile.ok || !summaryResponse.ok || !tagResponse.ok) {
+                        if ([profile, summaryResponse, tagResponse].some((response) => response.status === 401) &&
+                            useAuthStore.getState().token === token) {
+                            useAuthStore.getState().logout();
+                        }
+                        return false;
+                    }
+
+                    const [cvData, summaries, tags]: [CVData, SummaryItem[], TagItem[]] = await Promise.all([
+                        readApiJson<CVData>(profile, "No se pudo leer el perfil."),
+                        readApiJson<SummaryItem[]>(summaryResponse, "No se pudieron leer los resúmenes."),
+                        readApiJson<TagItem[]>(tagResponse, "No se pudieron leer las etiquetas."),
+                    ]);
+                    const session = useAuthStore.getState();
+                    if (session.token !== token || !session.user) return false;
+                    const current = get();
+                    const sameOwner = current.ownerId === session.user.id || (
+                        current.ownerId === undefined &&
+                        current.data.header.email.toLowerCase() === session.user.email.toLowerCase()
+                    );
+                    const localSummaries = sameOwner ? current.summaries.filter((summary) => summary.id < 0) : [];
+                    lastSavedData = cvData;
+                    set({
+                        data: lastSavedData,
+                        ownerId: session.user.id,
+                        tags,
+                        summaries: [...summaries, ...localSummaries],
+                        isHydrating: false,
+                    });
+                    return true;
+                } catch (error) {
+                    console.error("Failed to fetch CV", error);
+                    return false;
+                }
+            },
+            isSaving: false,
+            saveMyCV: (token) => {
+                saveQueue = saveQueue.then(async () => {
+                    if (get().isHydrating || useAuthStore.getState().token !== token) return false;
+                    const submitted = get().data;
+                    if (submitted === lastSavedData) return true;
+
+                    set({ isSaving: true, saveError: undefined });
+                    try {
+                        const res = await fetch(`${API_URL}/api/cv/me`, {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json",
+                                "Authorization": `Bearer ${token}`
+                            },
+                            body: JSON.stringify(submitted, (key, value) => key === "editorKey" ? undefined : value)
+                        });
+                        if (useAuthStore.getState().token !== token) return false;
+                        const saved = await readApiJson<CVData>(res, "No se pudo guardar el borrador.");
+                        if (useAuthStore.getState().token !== token) return false;
+
+                        const current = get().data;
+                        const data = reconcileCvItemIds(current, submitted, saved);
+                        lastSavedData = current === submitted ? data : submitted;
+                        if (data !== current) set({ data });
+                        return true;
+                    } catch (error) {
+                        if (useAuthStore.getState().token === token) {
+                            set({ saveError: error instanceof Error ? error.message : "No se pudo guardar el borrador." });
+                        }
+                        return false;
+                    } finally {
+                        set({ isSaving: false });
+                    }
+                });
+                return saveQueue;
+            },
+            saveSummary: async (token: string, summary: SummaryItem) => {
+                const submitted = get().summaries.find((item) => item.id === summary.id);
+                const method = summary.id < 0 ? "POST" : "PUT";
+                const url = summary.id < 0 ? `${API_URL}/api/summaries` : `${API_URL}/api/summaries/${summary.id}`;
+                try {
+                    const res = await fetch(url, {
+                        method,
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${token}`
+                        },
+                        body: JSON.stringify(summary)
+                    });
+                    if (res.ok) {
+                        const saved = await readApiJson<SummaryItem>(res, "No se pudo leer el resumen guardado.");
+                        if (useAuthStore.getState().token !== token) return false;
+                        set((state) => ({ summaries: state.summaries.map((item) => {
+                            if (item.id === summary.id) {
+                                return item === submitted ? saved : { ...item, id: saved.id, isActive: saved.isActive };
+                            }
+                            return saved.isActive && item.isActive ? { ...item, isActive: false } : item;
+                        }) }));
+                        return true;
+                    }
+                    return false;
+                } catch (error) {
+                    console.error("Failed to save summary", error);
+                    return false;
+                }
+            },
+            deleteSummaryApi: async (token: string, id: number) => {
+                try {
+                    const res = await fetch(`${API_URL}/api/summaries/${id}`, {
+                        method: "DELETE",
+                        headers: { "Authorization": `Bearer ${token}` }
+                    });
+                    if (res.ok && useAuthStore.getState().token === token) {
+                        set((state) => ({ summaries: state.summaries.filter(s => s.id !== id) }));
+                        return true;
+                    }
+                    return false;
+                } catch (error) {
+                    console.error("Failed to delete summary", error);
+                    return false;
+                }
+            },
+            tags: [],
+            createTag: async (token: string, tag: Partial<TagItem>) => {
+                try {
+                    const res = await fetch(`${API_URL}/api/tags`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${token}`
+                        },
+                        body: JSON.stringify(tag)
+                    });
+                    if (res.ok) {
+                        const saved = await readApiJson<TagItem>(res, "No se pudo leer la etiqueta creada.");
+                        if (useAuthStore.getState().token !== token) return false;
+                        set((state) => ({ tags: [...state.tags, saved] }));
+                        return true;
+                    }
+                    return false;
+                } catch (error) {
+                    console.error("Failed to create tag", error);
+                    return false;
+                }
+            },
+            deleteTagApi: async (token: string, id: number) => {
+                try {
+                    const res = await fetch(`${API_URL}/api/tags/${id}`, {
+                        method: "DELETE",
+                        headers: { "Authorization": `Bearer ${token}` }
+                    });
+                    if (res.ok && useAuthStore.getState().token === token) {
+                        set((state) => {
+                            const deletedTag = state.tags.find((tag) => tag.id === id);
+                            if (!deletedTag) return state;
+                            const removeTag = (names: string[] = []) => names.filter((name) => name !== deletedTag.name);
+                            return {
+                                tags: state.tags.filter((tag) => tag.id !== id),
+                                exportTags: removeTag(state.exportTags),
+                                summaries: state.summaries.map((summary) => ({
+                                    ...summary,
+                                    tags: summary.tags.filter((tag) => tag.id !== id),
+                                })),
+                                data: {
+                                    ...state.data,
+                                    experience: state.data.experience.map((item) => ({ ...item, tags: removeTag(item.tags) })),
+                                    education: state.data.education.map((item) => ({ ...item, tags: removeTag(item.tags) })),
+                                    skillGroups: state.data.skillGroups?.map((group) => ({ ...group, tags: removeTag(group.tags ?? []) })) ?? state.data.skillGroups,
+                                },
+                            };
+                        });
+                        return true;
+                    }
+                    return false;
+                } catch (error) {
+                    console.error("Failed to delete tag", error);
+                    return false;
                 }
             }
-        } catch (error) {
-            console.error("Failed to fetch summaries", error);
-        }
-    },
-    saveSummary: async (token: string, summary: SummaryItem) => {
-        const method = summary.id < 0 ? "POST" : "PUT";
-        const url = summary.id < 0 ? `${API_URL}/api/summaries` : `${API_URL}/api/summaries/${summary.id}`;
-        try {
-            const res = await fetch(url, {
-                method,
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${token}`
-                },
-                body: JSON.stringify(summary)
-            });
-            if (res.ok) {
-                const saved = await res.json();
-                if (summary.id < 0) {
-                    set((state) => ({ summaries: state.summaries.map(s => s.id === summary.id ? saved : s) }));
-                } else {
-                    set((state) => ({ summaries: state.summaries.map(s => s.id === summary.id ? saved : s) }));
-                }
-                if (saved.isActive) {
-                    set((state) => ({ summaries: state.summaries.map(s => s.id === saved.id ? s : { ...s, isActive: false }) }));
-                }
-                return true;
-            }
-            return false;
-        } catch (error) {
-            console.error("Failed to save summary", error);
-            return false;
-        }
-    },
-    deleteSummaryApi: async (token: string, id: number) => {
-        try {
-            const res = await fetch(`${API_URL}/api/summaries/${id}`, {
-                method: "DELETE",
-                headers: { "Authorization": `Bearer ${token}` }
-            });
-            if (res.ok) {
-                set((state) => ({ summaries: state.summaries.filter(s => s.id !== id) }));
-                return true;
-            }
-            return false;
-        } catch (error) {
-            console.error("Failed to delete summary", error);
-            return false;
-        }
-    },
-    tags: [],
-    fetchTags: async (token: string) => {
-        try {
-            const res = await fetch(`${API_URL}/api/tags`, {
-                headers: { "Authorization": `Bearer ${token}` }
-            });
-            if (res.ok) {
-                const tags = await res.json();
-                set({ tags });
-            }
-        } catch (error) {
-            console.error("Failed to fetch tags", error);
-        }
-    },
-    createTag: async (token: string, tag: Partial<TagItem>) => {
-        try {
-            const res = await fetch(`${API_URL}/api/tags`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${token}`
-                },
-                body: JSON.stringify(tag)
-            });
-            if (res.ok) {
-                const saved = await res.json();
-                set((state) => ({ tags: [...state.tags, saved] }));
-                return true;
-            }
-            return false;
-        } catch (error) {
-            console.error("Failed to create tag", error);
-            return false;
-        }
-    },
-    updateTag: async (token: string, id: number, tag: Partial<TagItem>) => {
-        try {
-            const res = await fetch(`${API_URL}/api/tags/${id}`, {
-                method: "PUT",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${token}`
-                },
-                body: JSON.stringify(tag)
-            });
-            if (res.ok) {
-                const saved = await res.json();
-                set((state) => ({ tags: state.tags.map(t => t.id === id ? saved : t) }));
-                return true;
-            }
-            return false;
-        } catch (error) {
-            console.error("Failed to update tag", error);
-            return false;
-        }
-    },
-    deleteTagApi: async (token: string, id: number) => {
-        try {
-            const res = await fetch(`${API_URL}/api/tags/${id}`, {
-                method: "DELETE",
-                headers: { "Authorization": `Bearer ${token}` }
-            });
-            if (res.ok) {
-                set((state) => ({ tags: state.tags.filter(t => t.id !== id) }));
-                return true;
-            }
-            return false;
-        } catch (error) {
-            console.error("Failed to delete tag", error);
-            return false;
-        }
-    }
         }),
         {
             name: 'cv-storage',
-            partialize: (state) => ({ data: state.data, summaries: state.summaries }),
+            partialize: (state) => ({ ownerId: state.ownerId, data: state.data, summaries: state.summaries }),
         }
     )
 );

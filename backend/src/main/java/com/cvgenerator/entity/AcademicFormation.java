@@ -30,6 +30,24 @@ public class AcademicFormation {
     @Column(nullable = false)
     private String degree;
 
+    @Column(name = "start_month", length = 20)
+    private String startMonth;
+
+    @Column(name = "start_year", length = 4)
+    private String startYear;
+
+    @Column(name = "end_month", length = 20)
+    private String endMonth;
+
+    @Column(name = "end_year", length = 4)
+    private String endYear;
+
+    @Column(name = "study_status", length = 20)
+    private String status;
+
+    @Column(name = "include_in_cv", nullable = false)
+    private boolean includeInCv = true;
+
     @Column(columnDefinition = "TEXT")
     private String note;
 

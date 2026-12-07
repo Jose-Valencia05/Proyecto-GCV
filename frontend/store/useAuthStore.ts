@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import { API_URL } from "@/lib/config";
+import { readApiJson } from "@/lib/api-response";
 
-interface User {
+export interface AuthUser {
     id: number;
     email: string;
     fullName: string;
@@ -11,9 +12,9 @@ interface User {
 
 interface AuthState {
     token: string | null;
-    user: User | null;
+    user: AuthUser | null;
     isAuthenticated: boolean;
-    login: (token: string, user: User) => void;
+    login: (token: string, user: AuthUser) => void;
     logout: () => void;
     initialize: () => void;
     updateCredits: (credits: number) => void;
@@ -27,7 +28,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     user: null,
     isAuthenticated: false,
 
-    login: (token: string, user: User) => {
+    login: (token: string, user: AuthUser) => {
         localStorage.setItem("cv_auth_token", token);
         localStorage.setItem("cv_auth_user", JSON.stringify(user));
         set({ token, user, isAuthenticated: true });
@@ -36,6 +37,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     logout: () => {
         localStorage.removeItem("cv_auth_token");
         localStorage.removeItem("cv_auth_user");
+        localStorage.removeItem("cv-storage");
         set({ token: null, user: null, isAuthenticated: false });
     },
 
@@ -47,8 +49,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             try {
                 const user = JSON.parse(userStr);
                 set({ token, user, isAuthenticated: true });
-            } catch (e) {
-                console.error("Failed to parse user from local storage");
+            } catch {
+                localStorage.removeItem("cv_auth_token");
+                localStorage.removeItem("cv_auth_user");
             }
         }
     },
@@ -70,7 +73,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                 }
             });
             if (res.ok) {
-                const data = await res.json();
+                const data = await readApiJson<{ user: AuthUser }>(res, "No se pudo leer tu cuenta.");
                 const user = data.user;
                 localStorage.setItem("cv_auth_token", token);
                 localStorage.setItem("cv_auth_user", JSON.stringify(user));
@@ -92,12 +95,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             }
         });
         
-        const data = await res.json();
-        if (res.ok) {
-            updateCredits(data.downloadCredits);
-        } else {
-            throw new Error(data.error || "Failed to purchase starter pack");
-        }
+        const data = await readApiJson<{ downloadCredits: number }>(res, "No se pudo obtener el paquete inicial.");
+        updateCredits(data.downloadCredits);
     },
 
     buyRefill: async () => {
@@ -111,11 +110,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             }
         });
         
-        const data = await res.json();
-        if (res.ok) {
-            updateCredits(data.downloadCredits);
-        } else {
-            throw new Error(data.error || "Failed to purchase refill");
-        }
+        const data = await readApiJson<{ downloadCredits: number }>(res, "No se pudo recargar el saldo.");
+        updateCredits(data.downloadCredits);
     }
 }));

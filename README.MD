@@ -1,136 +1,94 @@
-# CV Generator SaaS - The Midnight Concierge Experience
+# Proyecto GCV
 
-[![Next.js](https://img.shields.io/badge/Frontend-Next.js%2015-blue?logo=nextdotjs&logoColor=white&color=000000)](https://nextjs.org/)
-[![Zustand](https://img.shields.io/badge/State-Zustand-orange?logo=react&logoColor=white&color=555555)](https://github.com/pmndrs/zustand)
-[![Tailwind CSS](https://img.shields.io/badge/Styling-Tailwind%20CSS-38B2AC?logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Spring Boot](https://img.shields.io/badge/Backend-Spring%20Boot%203-green?logo=springboot&logoColor=white&color=6DB33F)](https://spring.io/projects/spring-boot)
-[![MySQL](https://img.shields.io/badge/Database-MySQL%208-blue?logo=mysql&logoColor=white&color=4479A1)](https://www.mysql.com/)
-[![Licencia](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+Generador de currículums a partir de un perfil profesional reutilizable. Registra tus datos una vez, selecciona el contenido relevante para una vacante y descarga el CV en PDF con la plantilla Original, Harvard o FAANG.
 
-CV Generator SaaS es una plataforma de grado empresarial diseñada para la creación de currículums de alta fidelidad, con un motor de **Polimorfismo Visual** que permite renderizar exactamente el mismo conjunto de datos profesionales en múltiples plantillas premium optimizadas para sistemas **ATS (Applicant Tracking Systems)**.
+## Generar un CV
 
----
+1. Crea una cuenta o inicia sesión y completa tu perfil en el editor. Desde **Configuración → Etiquetas**, crea etiquetas como `Backend`, `QA` o `Docencia`.
+2. Asigna las etiquetas a tus experiencias, grupos de habilidades y resúmenes. Guarda cada resumen desde su propio editor.
+3. Usa **Filtrar CV por etiquetas** para preparar una versión. La vista previa y el PDF incluyen las experiencias y grupos de habilidades que coincidan con al menos una etiqueta. Para el resumen, se usa el activo si coincide o el primer resumen coincidente. Sin coincidencias, el CV omite el resumen.
+4. Elige **Original**, **Harvard** o **FAANG** en **Configuración → Formato**. La vista previa muestra las hojas A4 y sus saltos de página. Con **Ajuste de impresión** puedes elegir **Normal** o **Compacto**. El ajuste compacto reduce el interlineado y el espacio entre bloques.
+5. Pulsa **Exportar PDF** para descargar con el ajuste elegido. **Quitar filtros** vuelve a mostrar el contenido completo con el resumen activo.
 
-## 🚀 Características Principales
+El encabezado y los idiomas son comunes a todas las versiones. En **Formación Académica** y **Certificaciones**, cada ficha tiene su propia casilla de visibilidad. En **Experiencia Laboral**, la flecha de cada ficha pliega sus campos en el editor y deja visibles la empresa, el puesto y el periodo. El filtro vive en la sesión del editor y el autoguardado conserva el perfil completo.
 
-*   **Polimorfismo Visual**: Tu información profesional se almacena de forma independiente al diseño. Intercambia instantáneamente entre plantillas (**Original Navy/Gold**, **Harvard Serif** y **Tech-FAANG Sans-serif**) con un solo clic.
-*   **Autoguardado Pasivo**: Sincronización en segundo plano e idempotente. Las modificaciones del usuario se guardan automáticamente en la nube con un retraso inteligente (debounce de 1.5s) sin entorpecer la experiencia de edición.
-*   **Compatibilidad ATS Certificada**: Estructuras de datos semánticas, limpias de tablas anidadas y vectores ocultos, garantizando una lectura de 100% de éxito en filtros de reclutamiento robotizados.
-*   **Exportación Vectorial Perfecta**: Motor de renderizado multi-página de alta fidelidad que genera archivos PDF vectoriales sin cortes de texto accidentales ni pérdida de fuentes.
-*   **Modelo de Monetización (B2C)**: Edición y almacenamiento en la nube 100% gratuito. Exportación de PDF comercializable mediante paquetes de descargas gestionados por pasarelas de pago.
+En **Formación Académica**, captura la institución, el grado y el periodo en sus campos. Puedes indicar si los estudios están en curso, finalizados o en pausa. En **Habilidades Técnicas**, agrega grupos con el título que prefieras o deja el título vacío para mostrar solo el contenido.
 
----
+### Paginación y descargas
 
-## 📐 Arquitectura del Sistema
+- Cada experiencia pasa completa a la siguiente hoja si cabe allí. Las experiencias más largas continúan entre páginas. Los títulos se mantienen junto al comienzo de su contenido.
+- Original conserva el encabezado a todo el ancho de la primera hoja y el pie de color al borde inferior de cada hoja. Harvard y FAANG conservan su espaciado de lectura y muestran la numeración al pie.
+- La vista previa es gratuita. Una descarga exitosa consume un crédito. La aplicación incluye una pasarela simulada para probar el saldo en local.
 
-El proyecto está estructurado bajo un esquema de **Monorepo** que separa las responsabilidades del cliente y del servidor de forma estricta:
+## Arquitectura
 
-```text
-                     +---------------------------------------+
-                     |             User Browser              |
-                     +-------------------+-------------------+
-                                         |
-                                         | HTTP / JSON / JWT
-                                         v
-                     +-------------------+-------------------+
-                     |       Frontend: Next.js (Port 3000)   |
-                     |       - State: Zustand Store          |
-                     |       - Styling: Tailwind CSS & shadcn|
-                     +-------------------+-------------------+
-                                         |
-                                         | API REST (Endpoints)
-                                         v
-                     +-------------------+-------------------+
-                     |     Backend: Spring Boot (Port 8080)  |
-                     |     - Capas: Controller | Service     |
-                     |     - Seguridad: Spring Security + JWT |
-                     +-------------------+-------------------+
-                                         |
-                                         | JPA / Hibernate
-                                         v
-                     +-------------------+-------------------+
-                     |           Database: MySQL             |
-                     |           - migrations/ (Flyway)      |
-                     +---------------------------------------+
+| Carpeta | Responsabilidad |
+| --- | --- |
+| `frontend/` | Next.js, React y Zustand. El editor mantiene el perfil completo. Chromium pagina el documento filtrado y PDF.js muestra sus hojas en la vista previa. La descarga conserva el texto seleccionable y los enlaces. |
+| `backend/` | Spring Boot en Java 17. Los controladores exponen la API, los servicios validan y ejecutan transacciones, y los repositorios JPA consultan MySQL. El mapeador del borrador traduce entre las entidades y el contrato HTTP. |
+| `database/` | Esquema para instalaciones nuevas, actualizaciones de instalaciones existentes e historial SQL. Las tablas transaccionales usan InnoDB. |
+| `reference/` | Prototipos y referencias visuales del proyecto. |
+
+El guardado del perfil comprueba la pertenencia de los registros y devuelve los identificadores persistidos para que la siguiente edición actualice las mismas filas. La actualización del saldo y su asiento contable se guardan en una misma transacción. Un bloqueo por cuenta coordina operaciones concurrentes de saldo.
+
+## Ejecutar en local
+
+Instala Node.js 22.13 o superior, JDK 17, Maven 3.6.3 o superior y MySQL 8.0.16 o superior. Necesitas un navegador Chromium en el equipo donde ejecutes Next.js para generar las vistas previas y las descargas.
+
+### Base de datos nueva
+
+Ejecuta el inicializador una vez desde la raíz del proyecto con un usuario que pueda crear el esquema.
+
+```powershell
+mysql --user='tu_usuario' --password --default-character-set=utf8mb4 --execute="source database/init.sql"
 ```
 
----
+El script crea `cv_generator_db` e inicializa sus catálogos. Si actualizas una instalación existente, haz un respaldo y aplica en `cv_generator_db` los scripts pendientes de `database/upgrades/` en orden numérico antes de arrancar el nuevo backend. Los archivos en `database/migrations/` se conservan como historial.
 
-## 🛠️ Prerrequisitos
+### Backend
 
-Para ejecutar el proyecto de forma local, asegúrate de tener instalado:
+En una terminal PowerShell 7, desde la raíz del proyecto, configura tus valores locales antes de arrancar Spring Boot.
 
-*   **Node.js**: Versión `18.x` o superior.
-*   **Java Development Kit (JDK)**: Versión `17` o superior (se recomienda OpenJDK o Corretto).
-*   **Maven**: Versión `3.6.x` o superior (o utilizar el wrapper `./mvnw` incluido).
-*   **MySQL**: Versión `8.0` o superior.
-
----
-
-## ⚙️ Variables de Entorno Requeridas
-
-Antes de arrancar los servicios, debes configurar las siguientes variables de entorno para que el frontend y el backend se comuniquen correctamente:
-
-### Backend (`/backend/src/main/resources/application.properties` o `.env`)
-
-| Variable | Descripción |
-| :--- | :--- |
-| `SPRING_DATASOURCE_URL` | URL de conexión de JDBC para MySQL (ej. `jdbc:mysql://localhost:3306/gcv_db`). |
-| `SPRING_DATASOURCE_USERNAME` | Nombre de usuario de la base de datos MySQL. |
-| `SPRING_DATASOURCE_PASSWORD` | Contraseña de la base de datos MySQL. |
-| `JWT_SECRET` | Clave secreta criptográfica de alta seguridad para firmar y validar tokens JWT. |
-| `GOOGLE_CLIENT_ID` | (Opcional) Identificador del cliente OAuth2 de Google para inicio de sesión social. |
-| `GOOGLE_CLIENT_SECRET` | (Opcional) Clave secreta del cliente OAuth2 de Google. |
-
-### Frontend (`/frontend/.env.local`)
-
-| Variable | Descripción |
-| :--- | :--- |
-| `NEXT_PUBLIC_API_URL` | URL de la API del Backend de Spring Boot (ej. `http://localhost:8080`). |
-
----
-
-## 📥 Instrucciones de Instalación y Arranque
-
-### 1. Base de Datos
-Crea la base de datos en tu gestor MySQL:
-```sql
-CREATE DATABASE gcv_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```powershell
+Set-Location backend
+$env:SPRING_DATASOURCE_URL = 'jdbc:mysql://localhost:3306/cv_generator_db'
+$env:SPRING_DATASOURCE_USERNAME = 'tu_usuario'
+$env:SPRING_DATASOURCE_PASSWORD = 'tu_password'
+$env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+mvn spring-boot:run
 ```
-*Nota: Los scripts de migración ubicados en `/database/migrations/` o las entidades auto-generadas de Spring Boot inicializarán el esquema de las tablas (`tab_cv_draft`, `tab_user`, etc.) automáticamente al arrancar el backend.*
 
-### 2. Backend (Spring Boot)
-1. Dirígete a la carpeta del servidor:
-   ```bash
-   cd backend
-   ```
-2. Instala las dependencias y compila el proyecto:
-   ```bash
-   mvn clean install
-   ```
-3. Inicia el servidor Spring Boot en el puerto `8080`:
-   ```bash
-   mvn spring-boot:run
-   ```
+La API escucha en el puerto `8080` y valida el esquema al arrancar. Conserva la misma clave JWT en los siguientes arranques si quieres mantener válidas las sesiones emitidas con ella.
 
-### 3. Frontend (Next.js)
-1. Abre una nueva terminal en la raíz del proyecto y dirígete a la carpeta del cliente:
-   ```bash
-   cd frontend
-   ```
-2. Instala los paquetes de `npm`:
-   ```bash
-   npm install
-   ```
-3. Ejecuta el servidor de desarrollo en el puerto `3000`:
-   ```bash
-   npm run dev
-   ```
-4. Abre [http://localhost:3000](http://localhost:3000) en tu navegador para interactuar con la plataforma.
+Spring guarda las fotos que subes en `backend/uploads/`. Conserva esa carpeta junto con el respaldo de la base de datos si vas a mover un perfil a otro equipo.
 
----
+### Frontend
 
-## 🔒 Estructura Legal y Financiera
-La plataforma cuenta con un Footer integrado y páginas legales listas para el cumplimiento normativo requerido por pasarelas de pago (`Stripe` / `Mercado Pago`):
-- **/legal/privacy**: Aviso de Privacidad referente al tratamiento de datos personales y autoguardado en la nube.
-- **/legal/terms**: Términos del Servicio y desglose de las políticas de reembolsos para créditos de descarga digital.
+Abre otra terminal en la raíz del proyecto y ejecuta estos comandos.
+
+```powershell
+Set-Location frontend
+npm ci
+npm run dev
+```
+
+Abre el sitio local e inicia sesión para entrar al generador. Si usas otro puerto para la API, copia `frontend/.env.example` a `frontend/.env.local`, ajusta `NEXT_PUBLIC_API_URL` y reinicia Next.js. [Sitio local](http://localhost:3000)
+
+En Windows, el servidor detecta Chrome y Edge instalados en las rutas habituales. Si usas otra ubicación, define `CV_PDF_CHROMIUM_EXECUTABLE` con la ruta al ejecutable. En otros sistemas, ejecuta `npx playwright-core install chromium` desde `frontend/`. Las fuentes Playfair Display y Source Sans 3 de Original se incluyen en `frontend/public/cv/fonts/` con sus licencias.
+
+### Inicio de sesión externo
+
+El registro y el acceso por correo funcionan con la configuración anterior. Para habilitar un proveedor OAuth, activa su perfil en `SPRING_PROFILES_ACTIVE` y configura el backend y el frontend con sus variables.
+
+| Proveedor | Perfil | Variables del backend | Variable en `frontend/.env.local` |
+| --- | --- | --- | --- |
+| Google | `google` | `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` | `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED=true` |
+| GitHub | `github` | `GITHUB_CLIENT_ID` y `GITHUB_CLIENT_SECRET` | `NEXT_PUBLIC_GITHUB_LOGIN_ENABLED=true` |
+
+Para habilitar ambos perfiles usa `SPRING_PROFILES_ACTIVE=google,github`. Configura en cada proveedor su URL de retorno local, `http://localhost:8080/login/oauth2/code/google` o `http://localhost:8080/login/oauth2/code/github`. Usa `NEXT_PUBLIC_API_URL=http://localhost:8080` para que el navegador use el mismo host que esas URL.
+
+### Comprobaciones
+
+- Ejecuta `mvn test` en `backend/`.
+- Ejecuta `npm run lint`, `npx tsc --noEmit` y `npm run build -- --webpack` en `frontend/`.
+- Crea un perfil de prueba con experiencias etiquetadas de forma distinta. Guarda, recarga y aplica un filtro. En cada plantilla compara la cantidad de hojas, los saltos y el pie entre la vista previa y el PDF. Repite con el ajuste compacto. Usa los créditos de la pasarela simulada para probar las descargas.

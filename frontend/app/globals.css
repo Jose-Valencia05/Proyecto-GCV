@@ -2,24 +2,63 @@
 @tailwind components;
 @tailwind utilities;
 
-
-.material-symbols-outlined {
-    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+:root {
+    color-scheme: light;
+    --gcv-ink: 24 40 67;
+    --gcv-muted: 77 90 108;
+    --gcv-accent: 36 77 145;
+    --gcv-accent-hover: 28 58 113;
+    --gcv-paper: 255 254 250;
+    --gcv-cream: 248 246 239;
+    --gcv-blue-soft: 230 237 248;
+    --gcv-wash: 241 245 251;
+    --gcv-border: 217 223 232;
+    --gcv-blue-border: 179 196 219;
 }
 
-.glass-panel {
-    background: rgba(23, 49, 112, 0.4);
-    backdrop-filter: blur(12px);
-}
-
-.amber-glow-card {
-    border-left: 2px solid #e6c883;
+.gcv-blue-panel {
+    background-color: rgb(var(--gcv-blue-soft));
+    background-image:
+        repeating-radial-gradient(ellipse at 80% 80%, transparent 0 48px, rgb(var(--gcv-accent) / .075) 49px 50px, transparent 51px 79px),
+        radial-gradient(ellipse at 25% 20%, rgb(var(--gcv-wash)), rgb(var(--gcv-blue-soft)) 75%);
 }
 
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus {
-    -webkit-text-fill-color: #dbe1ff;
-    -webkit-box-shadow: 0 0 0px 1000px #173170 inset;
-    transition: background-color 5000s ease-in-out 0s;
+    -webkit-text-fill-color: rgb(var(--gcv-ink));
+    box-shadow: 0 0 0 1000px rgb(var(--gcv-wash)) inset;
+}
+
+.cv-preview-page {
+    width: 100%;
+    max-width: 210mm;
+    margin-inline: auto;
+}
+
+@media print {
+    body:has(.cv-editor-workspace) {
+        display: block;
+        background: white;
+        print-color-adjust: exact;
+    }
+
+    body:has(.cv-editor-workspace) .no-print,
+    body:has(.cv-editor-workspace) nextjs-portal {
+        display: none !important;
+    }
+
+    .cv-editor-workspace, .cv-editor-main, .print-full-width, .cv-preview-scroll {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        height: auto;
+        overflow: visible;
+        padding: 0;
+        background: white;
+    }
+
+    .cv-print-source[hidden] {
+        display: block !important;
+    }
 }

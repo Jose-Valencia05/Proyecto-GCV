@@ -1,7 +1,8 @@
 "use client";
 
 import { CVData, SummaryItem } from "../../../store/useCvStore";
-import "../cv-styles.css";
+import { formatEducationDetails, formatLanguageLevel, languagePercentage, visibleSkillGroups } from "@/lib/cv-fields";
+import { ContactLinks } from "../ContactLinks";
 
 interface Props {
     data: CVData;
@@ -9,10 +10,11 @@ interface Props {
 }
 
 export default function OriginalTemplate({ data, activeSummary }: Props) {
+    const skillGroups = visibleSkillGroups(data);
     return (
-        <div className="cv-template-wrapper w-full max-w-[820px] origin-top">
-            <div id="cv-export-node" className="cv cv-container">
-                
+        <div className="cv-document cv-original cv-template-wrapper">
+            <div className="cv">
+
                 {/* HEADER */}
                 <div className="cv-header">
                     <div className="header-top">
@@ -22,50 +24,51 @@ export default function OriginalTemplate({ data, activeSummary }: Props) {
                             <div className="cv-contact">
                                 {data.header.email && <span>{data.header.email}</span>}
                                 {data.header.phone && <span>{data.header.phone}</span>}
-                                {data.header.linkedin && <span>{data.header.linkedin}</span>}
+                                <ContactLinks header={data.header} />
                                 {data.header.location && <span>{data.header.location}</span>}
                             </div>
                         </div>
-                        <div 
-                            className={`transition-all duration-500 ease-in-out origin-right ${data.header.includePhoto ? 'opacity-100 scale-100 max-w-[150px]' : 'opacity-0 scale-50 max-w-0 overflow-hidden'}`}
-                        >
+                        {data.header.includePhoto && (
                             <div className="header-photo">
                                 {data.header.photoUrl ? (
                                     <img src={data.header.photoUrl} alt={data.header.name} />
                                 ) : (
                                     <svg viewBox="0 0 24 24" fill="currentColor">
-                                        <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
+                                        <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
                                     </svg>
                                 )}
                             </div>
-                        </div>
+                        )}
                     </div>
                 </div>
 
                 {/* SUMMARY */}
                 {activeSummary && (
-                    <div 
-                        className="cv-summary prose prose-sm max-w-none prose-p:my-1" 
-                        dangerouslySetInnerHTML={{ __html: activeSummary.content }} 
+                    <div
+                        className="cv-summary"
+                        dangerouslySetInnerHTML={{ __html: activeSummary.content }}
                     />
                 )}
 
-                {/* SKILLS BAR */}
-                <div className="skills-bar">
-                    {data.skills.languages && <><strong className="text-navy">Lenguajes:</strong> {data.skills.languages} &nbsp;·&nbsp;</>}
-                    {data.skills.databases && <><strong className="text-navy">Bases de Datos:</strong> {data.skills.databases} &nbsp;·&nbsp;</>}
-                    {data.skills.technologies && <><strong className="text-navy">Tecnologías:</strong> {data.skills.technologies} &nbsp;·&nbsp;</>}
-                    {data.skills.testing && <><strong className="text-navy">Testing/QA:</strong> {data.skills.testing} &nbsp;·&nbsp;</>}
-                    {data.skills.tools && <><strong className="text-navy">Herramientas:</strong> {data.skills.tools}</>}
-                </div>
+                {skillGroups.length > 0 && (
+                    <div className="skills-bar">
+                        {skillGroups.map(({ id, title, content }, index) => (
+                            <span key={id}>
+                                {index > 0 && " · "}
+                                {title?.trim() && <strong>{title.trim()}: </strong>}
+                                {content}
+                            </span>
+                        ))}
+                    </div>
+                )}
 
                 <div className="cv-body">
-                    
+
                     {/* EXPERIENCIA PROFESIONAL */}
                     {data.experience.length > 0 && (
                         <div className="section">
                             <div className="section-title">Experiencia Profesional</div>
-                            
+
                             {data.experience.map(exp => (
                                 <div className="job" key={exp.id}>
                                     <div className="job-meta">
@@ -82,9 +85,9 @@ export default function OriginalTemplate({ data, activeSummary }: Props) {
                                     </div>
                                     <div className="job-content">
                                         <div className="job-title">{exp.title}</div>
-                                        <div 
-                                            className="job-description prose prose-sm max-w-none prose-p:my-1 prose-ul:my-1 prose-li:my-0 text-[0.8rem] leading-[1.6] text-text" 
-                                            dangerouslySetInnerHTML={{ __html: exp.description }} 
+                                        <div
+                                            className="job-description"
+                                            dangerouslySetInnerHTML={{ __html: exp.description }}
                                         />
                                     </div>
                                 </div>
@@ -100,7 +103,7 @@ export default function OriginalTemplate({ data, activeSummary }: Props) {
                                 {data.education.map(edu => (
                                     <div className="edu-item" key={edu.id}>
                                         <div className="edu-degree">{edu.degree}</div>
-                                        <div className="edu-school">{edu.school}</div>
+                                        <div className="edu-school">{formatEducationDetails(edu)}</div>
                                         {edu.note && <div className="edu-note">{edu.note}</div>}
                                     </div>
                                 ))}
@@ -113,8 +116,8 @@ export default function OriginalTemplate({ data, activeSummary }: Props) {
                         <div className="section">
                             <div className="section-title">Reconocimientos y Certificados</div>
                             <div className="awards-list">
-                                {data.certifications.map((cert, idx) => (
-                                    <div className="award-item" key={idx}>{cert.title} — {cert.issuer} ({cert.date})</div>
+                                {data.certifications.map((cert) => (
+                                    <div className="award-item" key={cert.id}>{[cert.title, cert.issuer].filter(Boolean).join(" — ")}{cert.date && ` (${cert.date})`}</div>
                                 ))}
                             </div>
                         </div>
@@ -124,12 +127,12 @@ export default function OriginalTemplate({ data, activeSummary }: Props) {
                     {data.languages.length > 0 && (
                         <div className="section">
                             <div className="section-title">Idiomas</div>
-                            <div style={{ maxWidth: "340px" }}>
+                            <div className="language-list">
                                 {data.languages.map(lang => (
                                     <div className="lang-item" key={lang.id}>
-                                        <div className="lang-name">{lang.name} <span className="lang-pct">{lang.level}</span></div>
-                                        <div className="lang-bar-bg">
-                                            <div className="lang-bar-fill" style={{ width: `${lang.percentage}%` }}></div>
+                                        <div className="lang-name">{lang.name} <span className="lang-pct">{formatLanguageLevel(lang)}</span></div>
+                                        <div className="lang-bar-bg" aria-hidden="true">
+                                            <div className="lang-bar-fill" style={{ width: `${languagePercentage(lang)}%` }}></div>
                                         </div>
                                     </div>
                                 ))}
@@ -137,12 +140,11 @@ export default function OriginalTemplate({ data, activeSummary }: Props) {
                         </div>
                     )}
 
+                    <div className="cv-footer">
+                        <span className="cv-footer-text">{data.header.name}</span>
+                        <span className="cv-footer-gold">{new Date().getFullYear()}</span>
+                    </div>
                 </div> {/* /cv-body */}
-
-                <div className="cv-footer">
-                    <span className="cv-footer-text">{data.header.name} — CV</span>
-                    <span className="cv-footer-gold">{new Date().getFullYear()}</span>
-                </div>
 
             </div> {/* /cv-container */}
         </div>

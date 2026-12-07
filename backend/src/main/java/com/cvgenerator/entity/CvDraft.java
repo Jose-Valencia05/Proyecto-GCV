@@ -47,6 +47,9 @@ public class CvDraft {
     @Column(name = "header_linkedin")
     private String headerLinkedin;
 
+    @Column(name = "header_git_url")
+    private String headerGitUrl;
+
     @Column(name = "header_location")
     private String headerLocation;
 
@@ -55,6 +58,9 @@ public class CvDraft {
 
     @Column(name = "include_photo", columnDefinition = "BOOLEAN DEFAULT TRUE")
     private Boolean includePhoto = true;
+
+    @Column(name = "skill_groups", columnDefinition = "LONGTEXT")
+    private String skillGroups;
 
     @ManyToMany
     @JoinTable(
