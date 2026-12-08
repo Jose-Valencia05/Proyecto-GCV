@@ -1,5 +1,5 @@
 -- Esquema inicial para una instalación nueva. Las migraciones históricas no forman parte de este arranque.
-CREATE DATABASE cv_generator_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS cv_generator_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE cv_generator_db;
 
 CREATE TABLE tab_user (

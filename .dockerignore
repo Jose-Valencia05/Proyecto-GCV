@@ -1,0 +1,13 @@
+**
+!backend/
+!backend/pom.xml
+!backend/src/
+!backend/src/**
+!frontend/
+!frontend/**
+frontend/.next
+frontend/node_modules
+frontend/out
+frontend/.env*
+frontend/*.tsbuildinfo
+frontend/next-env.d.ts
