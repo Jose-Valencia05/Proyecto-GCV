@@ -3,6 +3,7 @@ import StarterKit from '@tiptap/starter-kit'
 import UnderlineExtension from '@tiptap/extension-underline'
 import { Bold, Italic, Underline, List, ListOrdered } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { sanitizeCvRichText } from '@/lib/cv-rich-text'
 
 interface RichTextEditorProps {
     value: string;
@@ -67,11 +68,12 @@ export function RichTextEditor({ value, onChange }: RichTextEditorProps) {
             StarterKit.configure({ underline: false }),
             UnderlineExtension,
         ],
-        content: value,
+        content: sanitizeCvRichText(value),
         onUpdate: ({ editor }) => {
             onChange(editor.getHTML());
         },
         editorProps: {
+            transformPastedHTML: sanitizeCvRichText,
             attributes: {
                 class: 'prose prose-sm prose-a:text-primary prose-p:my-1 prose-li:my-0 focus:outline-none min-h-[150px] p-4 bg-surface rounded-b-md text-on-surface'
             }

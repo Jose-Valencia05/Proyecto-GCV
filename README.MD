@@ -14,11 +14,13 @@ El encabezado y los idiomas son comunes a todas las versiones. En **Formación A
 
 En **Formación Académica**, captura la institución, el grado y el periodo en sus campos. Puedes indicar si los estudios están en curso, finalizados o en pausa. En **Habilidades Técnicas**, agrega grupos con el título que prefieras o deja el título vacío para mostrar solo el contenido.
 
+Los resúmenes y las descripciones laborales conservan los párrafos, encabezados, énfasis, subrayado, listas y enlaces compatibles entre el editor, la vista previa y el PDF.
+
 ### Paginación y descargas
 
 - Cada experiencia pasa completa a la siguiente hoja si cabe allí. Las experiencias más largas continúan entre páginas. Los títulos se mantienen junto al comienzo de su contenido.
 - Original conserva el encabezado a todo el ancho de la primera hoja y el pie de color al borde inferior de cada hoja. Harvard y FAANG conservan su espaciado de lectura y muestran la numeración al pie.
-- La vista previa es gratuita. Una descarga exitosa consume un crédito. La aplicación incluye una pasarela simulada para probar el saldo en local.
+- La vista previa es gratuita. Una descarga exitosa consume un crédito. Las compras simuladas están disponibles con el perfil de pruebas `test-payments`.
 
 ## Arquitectura
 
@@ -54,13 +56,17 @@ Set-Location backend
 $env:SPRING_DATASOURCE_URL = 'jdbc:mysql://localhost:3306/cv_generator_db'
 $env:SPRING_DATASOURCE_USERNAME = 'tu_usuario'
 $env:SPRING_DATASOURCE_PASSWORD = 'tu_password'
-$env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$env:CV_SESSION_SECURE = 'false'
 mvn spring-boot:run
 ```
 
-La API escucha en el puerto `8080` y valida el esquema al arrancar. Conserva la misma clave JWT en los siguientes arranques si quieres mantener válidas las sesiones emitidas con ella.
+La API escucha en el puerto `8080` y valida el esquema al arrancar. Next.js llama a Spring desde el mismo origen del navegador. Spring mantiene la sesión en el servidor y la invalida al cerrar sesión o reiniciar el proceso. Las sesiones anteriores requieren volver a iniciar sesión.
 
-Spring guarda las fotos que subes en `backend/uploads/`. Conserva esa carpeta junto con el respaldo de la base de datos si vas a mover un perfil a otro equipo.
+La cookie de sesión es `HttpOnly` y `SameSite=Lax`. El valor `CV_SESSION_SECURE=false` solo corresponde al desarrollo en `http://localhost`. En un despliegue, usa HTTPS y conserva `CV_SESSION_SECURE=true`. Las operaciones de escritura usan la protección CSRF de Spring.
+
+Spring acepta fotografías JPEG y PNG de hasta 5 MB y 4096 píxeles por lado. Las guarda como PNG en `backend/uploads/` y las entrega únicamente a la cuenta propietaria con una sesión válida. Conserva esa carpeta junto con el respaldo de la base de datos si vas a mover un perfil a otro equipo. Mantén el directorio fuera de las rutas estáticas del servidor o del proxy. Las fotos JPEG y PNG guardadas antes del cambio se leen por la misma API privada si cumplen esos límites.
+
+Para probar compras y recargas con una base de datos de pruebas, arranca Spring con `mvn spring-boot:run "-Dspring-boot.run.profiles=test-payments"`. Puedes añadir los perfiles OAuth que necesites en la misma lista. En el arranque normal y con los perfiles `prod` o `production`, las compras quedan deshabilitadas mientras no haya una pasarela real. Los créditos ya asignados siguen disponibles para descargar.
 
 ### Frontend
 
@@ -72,7 +78,7 @@ npm ci
 npm run dev
 ```
 
-Abre el sitio local e inicia sesión para entrar al generador. Si usas otro puerto para la API, copia `frontend/.env.example` a `frontend/.env.local`, ajusta `NEXT_PUBLIC_API_URL` y reinicia Next.js. [Sitio local](http://localhost:3000)
+Abre el sitio local e inicia sesión para entrar al generador. Si usas otro puerto para la API, copia `frontend/.env.example` a `frontend/.env.local`, ajusta `CV_BACKEND_URL` y reinicia Next.js. Esta variable se usa en el servidor de Next.js. [Sitio local](http://localhost:3000)
 
 En Windows, el servidor detecta Chrome y Edge instalados en las rutas habituales. Si usas otra ubicación, define `CV_PDF_CHROMIUM_EXECUTABLE` con la ruta al ejecutable. En otros sistemas, ejecuta `npx playwright-core install chromium` desde `frontend/`. Las fuentes Playfair Display y Source Sans 3 de Original se incluyen en `frontend/public/cv/fonts/` con sus licencias.
 
@@ -85,10 +91,29 @@ El registro y el acceso por correo funcionan con la configuración anterior. Par
 | Google | `google` | `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` | `NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED=true` |
 | GitHub | `github` | `GITHUB_CLIENT_ID` y `GITHUB_CLIENT_SECRET` | `NEXT_PUBLIC_GITHUB_LOGIN_ENABLED=true` |
 
-Para habilitar ambos perfiles usa `SPRING_PROFILES_ACTIVE=google,github`. Configura en cada proveedor su URL de retorno local, `http://localhost:8080/login/oauth2/code/google` o `http://localhost:8080/login/oauth2/code/github`. Usa `NEXT_PUBLIC_API_URL=http://localhost:8080` para que el navegador use el mismo host que esas URL.
+Para habilitar ambos perfiles usa `SPRING_PROFILES_ACTIVE=google,github`. Registra en cada proveedor su nueva URL de retorno, `http://localhost:3000/api/backend/login/oauth2/code/google` o `http://localhost:3000/api/backend/login/oauth2/code/github`. En un despliegue, configura `CV_PUBLIC_ORIGIN` en Spring con el origen HTTPS de Next.js, sin una barra final, y usa ese mismo origen en las URL registradas.
 
-### Comprobaciones
+## Preparar el despliegue
+
+Publica Next.js en el origen HTTPS del sitio y deja Spring accesible desde Next.js por la red interna. El navegador usa el proxy de Next.js para autenticarse, editar el perfil y recuperar las fotografías privadas.
+
+| Configuración | Valor o recurso del entorno |
+| --- | --- |
+| `CV_BACKEND_URL` en Next.js | URL interna de Spring. |
+| `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD` | Conexión a la base de datos del entorno. Respalda la base y aplica los scripts pendientes antes de arrancar. |
+| `CV_SESSION_SECURE` en Spring | `true` para el origen HTTPS. Spring guarda las sesiones en memoria de cada instancia. Al reiniciar esa instancia, sus usuarios tendrán que iniciar sesión de nuevo. |
+| `CV_PHOTOS_DIRECTORY` en Spring | Ruta absoluta a un directorio persistente y privado con permiso de escritura para la aplicación. Inclúyelo en el respaldo junto con la base de datos. |
+| Chromium en el servidor de Next.js | Instálalo con Playwright o indica un ejecutable disponible mediante `CV_PDF_CHROMIUM_EXECUTABLE`. |
+| OAuth, si se habilita | Usa el origen HTTPS en `CV_PUBLIC_ORIGIN` y registra los callbacks de ese dominio. Define las variables `NEXT_PUBLIC_*` del proveedor antes de compilar Next.js. |
+
+Genera el JAR con `mvn verify` en `backend/`. En `frontend/`, instala con `npm ci`, compila con `npm run build -- --webpack` e inicia con `npm run start`.
+
+Con el perfil Spring `prod` o `production`, los usuarios pueden exportar con créditos existentes. La venta y la recarga quedan pendientes de integrar una pasarela real.
+
+## Comprobaciones
 
 - Ejecuta `mvn test` en `backend/`.
 - Ejecuta `npm run lint`, `npx tsc --noEmit` y `npm run build -- --webpack` en `frontend/`.
+- Ejecuta `node --test tests/cv-rich-text.test.mjs` en `frontend/` para comprobar el formato del contenido saneado.
 - Crea un perfil de prueba con experiencias etiquetadas de forma distinta. Guarda, recarga y aplica un filtro. En cada plantilla compara la cantidad de hojas, los saltos y el pie entre la vista previa y el PDF. Repite con el ajuste compacto. Usa los créditos de la pasarela simulada para probar las descargas.
+- En un entorno de prueba con HTTPS, comprueba el inicio y cierre de sesión, la carga de una foto y la exportación con un crédito asignado. Si habilitas OAuth, prueba cada proveedor desde su origen público.

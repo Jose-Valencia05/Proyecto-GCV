@@ -47,16 +47,16 @@ export default function Editor() {
     const [openSection, setOpenSection] = useState<string>("Perfil");
     const [summaryPending, setSummaryPending] = useState(false);
 
-    const token = useAuthStore((state) => state.token);
+    const sessionKey = useAuthStore((state) => state.sessionKey);
     const saveSummary = useCvStore((state) => state.saveSummary);
     const deleteSummary = useCvStore((state) => state.deleteSummaryApi);
     const { toast } = useToast();
 
-    const persistSummary = async (action: (token: string) => Promise<boolean>, successMessage: string) => {
-        if (!token || summaryPending) return;
+    const persistSummary = async (action: (sessionKey: string) => Promise<boolean>, successMessage: string) => {
+        if (!sessionKey || summaryPending) return;
         setSummaryPending(true);
         try {
-            if (await action(token)) {
+            if (await action(sessionKey)) {
                 toast({ title: successMessage });
             } else {
                 toast({ title: "No se pudo guardar el cambio en el resumen", variant: "destructive" });
@@ -190,7 +190,7 @@ export default function Editor() {
                                                     <button
                                                         type="button"
                                                         disabled={summaryPending}
-                                                        onClick={() => persistSummary((token) => saveSummary(token, { ...sum, isActive: true }), "Resumen activado")}
+                                                        onClick={() => persistSummary((sessionKey) => saveSummary(sessionKey, { ...sum, isActive: true }), "Resumen activado")}
                                                         className="text-xs text-primary hover:underline font-bold disabled:opacity-50"
                                                     >
                                                         Activar
@@ -200,7 +200,7 @@ export default function Editor() {
                                                     type="button"
                                                     disabled={summaryPending}
                                                     aria-label="Eliminar resumen"
-                                                    onClick={() => sum.id < 0 ? removeSummary(sum.id) : persistSummary((token) => deleteSummary(token, sum.id), "Resumen eliminado")}
+                                                    onClick={() => sum.id < 0 ? removeSummary(sum.id) : persistSummary((sessionKey) => deleteSummary(sessionKey, sum.id), "Resumen eliminado")}
                                                     className="text-on-surface-variant hover:text-error transition-colors disabled:opacity-50"
                                                 >
                                                     <Trash2 size={16} aria-hidden="true" />
@@ -223,7 +223,7 @@ export default function Editor() {
                                         <button
                                             type="button"
                                             disabled={summaryPending}
-                                            onClick={() => persistSummary((token) => saveSummary(token, sum), "Resumen guardado")}
+                                            onClick={() => persistSummary((sessionKey) => saveSummary(sessionKey, sum), "Resumen guardado")}
                                             className="text-xs font-bold text-primary hover:underline disabled:opacity-50"
                                         >
                                             Guardar resumen

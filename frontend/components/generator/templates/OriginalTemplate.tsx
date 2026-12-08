@@ -3,13 +3,14 @@
 import { CVData, SummaryItem } from "../../../store/useCvStore";
 import { formatEducationDetails, formatLanguageLevel, languagePercentage, visibleSkillGroups } from "@/lib/cv-fields";
 import { ContactLinks } from "../ContactLinks";
+import { CvRichText } from "../CvRichText";
 
 interface Props {
     data: CVData;
     activeSummary?: SummaryItem;
 }
 
-export default function OriginalTemplate({ data, activeSummary }: Props) {
+export default function OriginalTemplate({ data, activeSummary, photoSrc }: Props & { photoSrc?: string }) {
     const skillGroups = visibleSkillGroups(data);
     return (
         <div className="cv-document cv-original cv-template-wrapper">
@@ -30,8 +31,10 @@ export default function OriginalTemplate({ data, activeSummary }: Props) {
                         </div>
                         {data.header.includePhoto && (
                             <div className="header-photo">
-                                {data.header.photoUrl ? (
-                                    <img src={data.header.photoUrl} alt={data.header.name} />
+                                {photoSrc ? (
+                                    // The URL is a local blob read from the authenticated photo endpoint.
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={photoSrc} alt={data.header.name} />
                                 ) : (
                                     <svg viewBox="0 0 24 24" fill="currentColor">
                                         <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" />
@@ -44,10 +47,7 @@ export default function OriginalTemplate({ data, activeSummary }: Props) {
 
                 {/* SUMMARY */}
                 {activeSummary && (
-                    <div
-                        className="cv-summary"
-                        dangerouslySetInnerHTML={{ __html: activeSummary.content }}
-                    />
+                    <CvRichText className="cv-summary" html={activeSummary.content} />
                 )}
 
                 {skillGroups.length > 0 && (
@@ -85,10 +85,7 @@ export default function OriginalTemplate({ data, activeSummary }: Props) {
                                     </div>
                                     <div className="job-content">
                                         <div className="job-title">{exp.title}</div>
-                                        <div
-                                            className="job-description"
-                                            dangerouslySetInnerHTML={{ __html: exp.description }}
-                                        />
+                                        <CvRichText className="job-description" html={exp.description} />
                                     </div>
                                 </div>
                             ))}

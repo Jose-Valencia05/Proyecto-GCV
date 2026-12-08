@@ -3,10 +3,14 @@ package com.cvgenerator.controller;
 import com.cvgenerator.entity.User;
 import com.cvgenerator.service.WalletService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,6 +36,12 @@ public class WalletController {
         return principal.toString();
     }
 
+    @GetMapping("/purchase/status")
+    public ResponseEntity<Map<String, Boolean>> getPurchaseStatus() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(Map.of("available", walletService.purchasesAvailable()));
+    }
+
     @PostMapping("/purchase/starter-pack")
     public ResponseEntity<?> purchaseStarterPack() {
         String email = getEmailFromAuth();
@@ -40,6 +50,8 @@ public class WalletController {
         try {
             User user = walletService.purchaseStarterPack(email);
             return ResponseEntity.ok(Map.of("downloadCredits", user.getDownloadCredits()));
+        } catch (WalletService.PurchasesUnavailableException e) {
+            throw e;
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
@@ -53,6 +65,8 @@ public class WalletController {
         try {
             User user = walletService.purchaseRefill(email);
             return ResponseEntity.ok(Map.of("downloadCredits", user.getDownloadCredits()));
+        } catch (WalletService.PurchasesUnavailableException e) {
+            throw e;
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
@@ -75,5 +89,10 @@ public class WalletController {
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
+    }
+
+    @ExceptionHandler(WalletService.PurchasesUnavailableException.class)
+    public ResponseEntity<Map<String, String>> handlePurchasesUnavailable(WalletService.PurchasesUnavailableException e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", e.getMessage()));
     }
 }

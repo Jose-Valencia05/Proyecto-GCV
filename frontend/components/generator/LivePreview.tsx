@@ -10,14 +10,15 @@ import OriginalTemplate from "./templates/OriginalTemplate";
 import HarvardTemplate from "./templates/HarvardTemplate";
 import FaangTemplate from "./templates/FaangTemplate";
 
-export default function LivePreview({ printLayout, onPrintLayoutChange }: {
+export default function LivePreview({ printLayout, onPrintLayoutChange, photoSrc }: {
     printLayout: CvPrintLayout;
     onPrintLayoutChange: (layout: CvPrintLayout) => void;
+    photoSrc?: string;
 }) {
     const profile = useCvStore((state) => state.data);
     const summaries = useCvStore((state) => state.summaries);
     const selectedTags = useCvStore((state) => state.exportTags);
-    const token = useAuthStore((state) => state.token);
+    const sessionKey = useAuthStore((state) => state.sessionKey);
     const { data, activeSummary } = useMemo(
         () => composeCvDocument(profile, summaries, selectedTags),
         [profile, summaries, selectedTags],
@@ -31,9 +32,9 @@ export default function LivePreview({ printLayout, onPrintLayoutChange }: {
                 return <FaangTemplate data={data} activeSummary={activeSummary} />;
             case 'ORIGINAL':
             default:
-                return <OriginalTemplate data={data} activeSummary={activeSummary} />;
+                return <OriginalTemplate data={data} activeSummary={activeSummary} photoSrc={photoSrc} />;
         }
-    }, [data, activeSummary]);
+    }, [data, activeSummary, photoSrc]);
 
     return (
         <div className="cv-preview-scroll gcv-blue-panel custom-scrollbar h-full w-full overflow-y-auto p-4 lg:p-6">
@@ -41,8 +42,8 @@ export default function LivePreview({ printLayout, onPrintLayoutChange }: {
             {data.templateType === "ORIGINAL" && (
                 <style media="print">{originalFooterStyles(data.header.name, String(new Date().getFullYear()))}</style>
             )}
-            {token && (
-                <CvPreviewSheet token={token} layout={printLayout} onLayoutChange={onPrintLayoutChange}>
+            {sessionKey && (
+                <CvPreviewSheet sessionKey={sessionKey} layout={printLayout} onLayoutChange={onPrintLayoutChange}>
                     {template}
                 </CvPreviewSheet>
             )}

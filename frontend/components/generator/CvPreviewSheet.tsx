@@ -4,24 +4,24 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { CvPrintLayout, CvPrintPage } from "@/lib/cv-print";
 import { previewCv } from "@/lib/export-cv";
 
-export function CvPreviewSheet({ children, token, layout, onLayoutChange }: {
+export function CvPreviewSheet({ children, sessionKey, layout, onLayoutChange }: {
     children: ReactNode;
-    token: string;
+    sessionKey: string;
     layout: CvPrintLayout;
     onLayoutChange: (layout: CvPrintLayout) => void;
 }) {
     const [retry, setRetry] = useState(0);
-    const request = useMemo(() => ({ children, token, layout, retry }), [children, token, layout, retry]);
+    const request = useMemo(() => ({ children, sessionKey, layout, retry }), [children, sessionKey, layout, retry]);
     const [result, setResult] = useState<{ request: typeof request; pages: CvPrintPage[]; error?: string }>();
     const busy = result?.request !== request;
     const error = busy ? undefined : result?.error;
-    const pages = result?.request.token === token ? result.pages : [];
+    const pages = result?.request.sessionKey === sessionKey ? result.pages : [];
 
     useEffect(() => {
         const controller = new AbortController();
         const timer = window.setTimeout(async () => {
             try {
-                const { pages } = await previewCv(request.token, request.layout, controller.signal);
+                const { pages } = await previewCv(request.sessionKey, request.layout, controller.signal);
                 if (!controller.signal.aborted) setResult({ request, pages });
             } catch (error) {
                 if (controller.signal.aborted) return;

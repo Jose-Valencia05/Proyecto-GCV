@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -17,13 +18,18 @@ public class WalletService {
 
     private final UserRepository userRepository;
     private final TransactionLedgerRepository ledgerRepository;
-    private final PaymentGateway paymentGateway;
+    private final Optional<PaymentGateway> paymentGateway;
+
+    public boolean purchasesAvailable() {
+        return paymentGateway.isPresent();
+    }
 
     @Transactional
     public User purchaseStarterPack(String email) {
+        PaymentGateway gateway = paymentGateway.orElseThrow(PurchasesUnavailableException::new);
         User user = getAccountForUpdate(email);
         BigDecimal amount = new BigDecimal("50.00");
-        if (!paymentGateway.processPayment(user.getId(), "STARTER_PACK", amount)) {
+        if (!gateway.processPayment(user.getId(), "STARTER_PACK", amount)) {
             throw new RuntimeException("Payment rejected by gateway");
         }
         recordCreditChange(user, "PURCHASE_STARTER", amount, 10);
@@ -32,9 +38,10 @@ public class WalletService {
 
     @Transactional
     public User purchaseRefill(String email) {
+        PaymentGateway gateway = paymentGateway.orElseThrow(PurchasesUnavailableException::new);
         User user = getAccountForUpdate(email);
         BigDecimal amount = new BigDecimal("10.00");
-        if (!paymentGateway.processPayment(user.getId(), "REFILL", amount)) {
+        if (!gateway.processPayment(user.getId(), "REFILL", amount)) {
             throw new RuntimeException("Payment rejected by gateway");
         }
         recordCreditChange(user, "PURCHASE_REFILL", amount, 1);
@@ -69,6 +76,12 @@ public class WalletService {
     public static class InsufficientCreditsException extends RuntimeException {
         public InsufficientCreditsException() {
             super("Insufficient credits");
+        }
+    }
+
+    public static class PurchasesUnavailableException extends RuntimeException {
+        public PurchasesUnavailableException() {
+            super("La compra de créditos está deshabilitada.");
         }
     }
 }

@@ -1,4 +1,5 @@
-import { API_URL } from "@/lib/config";
+import { backendRequestHeaders, backendUrl } from "@/lib/backend-server";
+import { csrfHeader, sessionHeader } from "@/lib/session-http";
 import { renderCvPdf } from "@/lib/cv-pdf-server";
 import { renderCvPreview } from "@/lib/cv-preview-server";
 
@@ -39,20 +40,21 @@ export function HEAD() {
 }
 
 export async function POST(request: Request) {
-    const authorization = request.headers.get("authorization");
-    if (!authorization?.startsWith("Bearer ")) return failure("Inicia sesión para preparar el CV.", 401);
+    const headers = backendRequestHeaders(request);
+    const sessionKey = headers.get(sessionHeader);
+    if (!headers.has("cookie") || !sessionKey) return failure("Inicia sesión para preparar el CV.", 401);
+    if (!headers.has(csrfHeader)) return failure("No se pudo verificar la solicitud.", 403);
     if (!request.headers.get("content-type")?.startsWith("text/html")) return failure("El documento debe enviarse en HTML.", 415);
-    const backend = API_URL.replace(/\/$/, "");
-    const headers = { authorization };
     const options = { headers, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000) } as const;
     const query = new URL(request.url).searchParams;
     const preview = query.get("mode") === "preview";
     const layout = query.get("layout") === "compact" ? "compact" : "normal";
 
     try {
-        const profile = await fetch(`${backend}/api/auth/me`, options);
+        const profile = await fetch(backendUrl("/api/auth/me"), options);
         if (!profile.ok) return failure("No se pudo verificar tu sesión.", profile.status);
         const account = await profile.json();
+        if (account.sessionKey !== sessionKey) return failure("Inicia sesión para preparar el CV.", 401);
         if (typeof account.user?.downloadCredits !== "number") return failure("No se pudo verificar el saldo.", 502);
         if (!preview && account.user.downloadCredits <= 0) return failure("Te faltan créditos de descarga.", 402);
         if (rendering >= 2) return failure("El exportador está ocupado. Inténtalo de nuevo.", 503);
@@ -68,7 +70,7 @@ export async function POST(request: Request) {
                 return Response.json({ pages }, { headers: { "Cache-Control": "no-store" } });
             }
 
-            const debit = await fetch(`${backend}/api/wallet/consume`, { ...options, method: "POST", signal: AbortSignal.timeout(10_000) });
+            const debit = await fetch(backendUrl("/api/wallet/consume"), { ...options, method: "POST", signal: AbortSignal.timeout(10_000) });
             if (!debit.ok) return failure("No se pudo confirmar el crédito de descarga.", debit.status);
             const balance = await debit.json();
             if (typeof balance.downloadCredits !== "number") return failure("No se pudo verificar el saldo actualizado.", 502);

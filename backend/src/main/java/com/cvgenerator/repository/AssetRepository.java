@@ -6,4 +6,5 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface AssetRepository extends JpaRepository<Asset, Long> {
+    boolean existsByFileNameAndUser_Email(String fileName, String email);
 }

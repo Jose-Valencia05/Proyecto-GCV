@@ -5,20 +5,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDownRight, ArrowLeft, ArrowRight } from "lucide-react";
 import { GcvBrand } from "@/components/GcvBrand";
-import { useAuthStore, type AuthUser } from "@/store/useAuthStore";
-import { API_URL } from "@/lib/config";
+import { useAuthStore, type AuthSession } from "@/store/useAuthStore";
+import { backendFetch } from "@/lib/session-http";
 import { readApiJson } from "@/lib/api-response";
 
 const googleLoginEnabled = process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === "true";
 const githubLoginEnabled = process.env.NEXT_PUBLIC_GITHUB_LOGIN_ENABLED === "true";
 const fieldClass = "w-full rounded-lg border border-input bg-surface-container px-3.5 py-3 text-base text-on-surface placeholder:text-on-surface-variant/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
-export default function AuthPage({ searchParams }: { searchParams: Promise<{ mode?: string | string[] }> }) {
-    const registration = use(searchParams).mode === "register";
-    return <AuthForm key={registration ? "register" : "login"} defaultIsLogin={!registration} />;
+export default function AuthPage({ searchParams }: { searchParams: Promise<{ mode?: string; oauth?: string }> }) {
+    const query = use(searchParams);
+    const registration = query.mode === "register";
+    return <AuthForm key={registration ? "register" : "login"} defaultIsLogin={!registration} oauthFailed={query.oauth === "error"} />;
 }
 
-function AuthForm({ defaultIsLogin }: { defaultIsLogin: boolean }) {
+function AuthForm({ defaultIsLogin, oauthFailed }: { defaultIsLogin: boolean; oauthFailed: boolean }) {
     const router = useRouter();
     const loginStore = useAuthStore((state) => state.login);
     
@@ -26,7 +27,7 @@ function AuthForm({ defaultIsLogin }: { defaultIsLogin: boolean }) {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [fullName, setFullName] = useState("");
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(oauthFailed ? "No se pudo completar el acceso con el proveedor." : null);
     const [loading, setLoading] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -40,7 +41,7 @@ function AuthForm({ defaultIsLogin }: { defaultIsLogin: boolean }) {
             : { email, password, fullName };
 
         try {
-            const response = await fetch(`${API_URL}${endpoint}`, {
+            const response = await backendFetch(endpoint, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"
@@ -49,9 +50,9 @@ function AuthForm({ defaultIsLogin }: { defaultIsLogin: boolean }) {
             });
 
             const message = isLogin ? "No se pudo iniciar sesión." : "No se pudo crear la cuenta.";
-            const data = await readApiJson<{token: string; user: AuthUser}>(response, message);
-            if (!data.token || !data.user) throw new Error(message);
-            loginStore(data.token, data.user);
+            const session = await readApiJson<AuthSession>(response, message);
+            if (!session.sessionKey || !session.user) throw new Error(message);
+            loginStore(session);
             router.push("/generator");
         } catch (err) {
             setError(err instanceof Error && !(err instanceof TypeError) ? err.message : "No se pudo conectar con el servidor.");
@@ -142,7 +143,7 @@ function AuthForm({ defaultIsLogin }: { defaultIsLogin: boolean }) {
                             <p className="text-center text-sm text-on-surface-variant">O continúa con</p>
                             <div className="mt-3 flex flex-wrap gap-2">
                                 {providers.map(({ slug, label }) => (
-                                    <a key={slug} href={API_URL + "/oauth2/authorization/" + slug}
+                                    <a key={slug} href={"/api/backend/oauth2/authorization/" + slug}
                                         className="inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-input px-3 text-sm font-semibold hover:bg-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                                         {label}
                                     </a>

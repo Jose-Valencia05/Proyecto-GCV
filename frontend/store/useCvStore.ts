@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { API_URL } from "@/lib/config";
+import { backendFetch } from "@/lib/session-http";
 import { readApiJson } from "@/lib/api-response";
 import type { CvPeriod } from "@/lib/cv-fields";
 import { reconcileCvItemIds } from "@/lib/cv-persistence";
@@ -121,13 +121,13 @@ export interface CvStore {
     updateLanguage: (id: string, updatedItem: Partial<LanguageItem>) => void;
     removeLanguage: (id: string) => void;
 
-    fetchWorkspace: (token: string) => Promise<boolean>;
-    saveMyCV: (token: string) => Promise<boolean>;
-    saveSummary: (token: string, summary: SummaryItem) => Promise<boolean>;
-    deleteSummaryApi: (token: string, id: number) => Promise<boolean>;
+    fetchWorkspace: (sessionKey: string) => Promise<boolean>;
+    saveMyCV: (sessionKey: string) => Promise<boolean>;
+    saveSummary: (sessionKey: string, summary: SummaryItem) => Promise<boolean>;
+    deleteSummaryApi: (sessionKey: string, id: number) => Promise<boolean>;
     tags: TagItem[];
-    createTag: (token: string, tag: Partial<TagItem>) => Promise<boolean>;
-    deleteTagApi: (token: string, id: number) => Promise<boolean>;
+    createTag: (sessionKey: string, tag: Partial<TagItem>) => Promise<boolean>;
+    deleteTagApi: (sessionKey: string, id: number) => Promise<boolean>;
     isSaving: boolean;
     saveError?: string;
 }
@@ -234,19 +234,18 @@ export const useCvStore = create<CvStore>()(
                     languages: state.data.languages.filter(lang => lang.id !== id)
                 }
             })),
-            fetchWorkspace: async (token: string) => {
+            fetchWorkspace: async (sessionKey: string) => {
                 set({ isHydrating: true, exportTags: [] });
                 try {
-                    const headers = { Authorization: `Bearer ${token}` };
                     const [profile, summaryResponse, tagResponse] = await Promise.all([
-                        fetch(`${API_URL}/api/cv/me`, { headers }),
-                        fetch(`${API_URL}/api/summaries`, { headers }),
-                        fetch(`${API_URL}/api/tags`, { headers }),
+                        backendFetch("/api/cv/me", undefined, sessionKey),
+                        backendFetch("/api/summaries", undefined, sessionKey),
+                        backendFetch("/api/tags", undefined, sessionKey),
                     ]);
                     if (!profile.ok || !summaryResponse.ok || !tagResponse.ok) {
                         if ([profile, summaryResponse, tagResponse].some((response) => response.status === 401) &&
-                            useAuthStore.getState().token === token) {
-                            useAuthStore.getState().logout();
+                            useAuthStore.getState().sessionKey === sessionKey) {
+                            useAuthStore.getState().forgetSession(sessionKey);
                         }
                         return false;
                     }
@@ -257,7 +256,7 @@ export const useCvStore = create<CvStore>()(
                         readApiJson<TagItem[]>(tagResponse, "No se pudieron leer las etiquetas."),
                     ]);
                     const session = useAuthStore.getState();
-                    if (session.token !== token || !session.user) return false;
+                    if (session.sessionKey !== sessionKey || !session.user) return false;
                     const current = get();
                     const sameOwner = current.ownerId === session.user.id || (
                         current.ownerId === undefined &&
@@ -279,25 +278,23 @@ export const useCvStore = create<CvStore>()(
                 }
             },
             isSaving: false,
-            saveMyCV: (token) => {
+            saveMyCV: (sessionKey) => {
                 saveQueue = saveQueue.then(async () => {
-                    if (get().isHydrating || useAuthStore.getState().token !== token) return false;
+                    if (get().isHydrating || useAuthStore.getState().sessionKey !== sessionKey) return false;
                     const submitted = get().data;
                     if (submitted === lastSavedData) return true;
 
                     set({ isSaving: true, saveError: undefined });
                     try {
-                        const res = await fetch(`${API_URL}/api/cv/me`, {
+                        const res = await backendFetch("/api/cv/me", {
                             method: "POST",
-                            headers: {
-                                "Content-Type": "application/json",
-                                "Authorization": `Bearer ${token}`
-                            },
+                            headers: { "Content-Type": "application/json" },
                             body: JSON.stringify(submitted, (key, value) => key === "editorKey" ? undefined : value)
-                        });
-                        if (useAuthStore.getState().token !== token) return false;
+                        }, sessionKey);
+                        if (res.status === 401) useAuthStore.getState().forgetSession(sessionKey);
+                        if (useAuthStore.getState().sessionKey !== sessionKey) return false;
                         const saved = await readApiJson<CVData>(res, "No se pudo guardar el borrador.");
-                        if (useAuthStore.getState().token !== token) return false;
+                        if (useAuthStore.getState().sessionKey !== sessionKey) return false;
 
                         const current = get().data;
                         const data = reconcileCvItemIds(current, submitted, saved);
@@ -305,7 +302,7 @@ export const useCvStore = create<CvStore>()(
                         if (data !== current) set({ data });
                         return true;
                     } catch (error) {
-                        if (useAuthStore.getState().token === token) {
+                        if (useAuthStore.getState().sessionKey === sessionKey) {
                             set({ saveError: error instanceof Error ? error.message : "No se pudo guardar el borrador." });
                         }
                         return false;
@@ -315,22 +312,20 @@ export const useCvStore = create<CvStore>()(
                 });
                 return saveQueue;
             },
-            saveSummary: async (token: string, summary: SummaryItem) => {
+            saveSummary: async (sessionKey: string, summary: SummaryItem) => {
                 const submitted = get().summaries.find((item) => item.id === summary.id);
                 const method = summary.id < 0 ? "POST" : "PUT";
-                const url = summary.id < 0 ? `${API_URL}/api/summaries` : `${API_URL}/api/summaries/${summary.id}`;
+                const url = summary.id < 0 ? "/api/summaries" : `/api/summaries/${summary.id}`;
                 try {
-                    const res = await fetch(url, {
+                    const res = await backendFetch(url, {
                         method,
-                        headers: {
-                            "Content-Type": "application/json",
-                            "Authorization": `Bearer ${token}`
-                        },
+                        headers: { "Content-Type": "application/json" },
                         body: JSON.stringify(summary)
-                    });
+                    }, sessionKey);
+                    if (res.status === 401) useAuthStore.getState().forgetSession(sessionKey);
                     if (res.ok) {
                         const saved = await readApiJson<SummaryItem>(res, "No se pudo leer el resumen guardado.");
-                        if (useAuthStore.getState().token !== token) return false;
+                        if (useAuthStore.getState().sessionKey !== sessionKey) return false;
                         set((state) => ({ summaries: state.summaries.map((item) => {
                             if (item.id === summary.id) {
                                 return item === submitted ? saved : { ...item, id: saved.id, isActive: saved.isActive };
@@ -345,13 +340,11 @@ export const useCvStore = create<CvStore>()(
                     return false;
                 }
             },
-            deleteSummaryApi: async (token: string, id: number) => {
+            deleteSummaryApi: async (sessionKey: string, id: number) => {
                 try {
-                    const res = await fetch(`${API_URL}/api/summaries/${id}`, {
-                        method: "DELETE",
-                        headers: { "Authorization": `Bearer ${token}` }
-                    });
-                    if (res.ok && useAuthStore.getState().token === token) {
+                    const res = await backendFetch(`/api/summaries/${id}`, { method: "DELETE" }, sessionKey);
+                    if (res.status === 401) useAuthStore.getState().forgetSession(sessionKey);
+                    if (res.ok && useAuthStore.getState().sessionKey === sessionKey) {
                         set((state) => ({ summaries: state.summaries.filter(s => s.id !== id) }));
                         return true;
                     }
@@ -362,19 +355,17 @@ export const useCvStore = create<CvStore>()(
                 }
             },
             tags: [],
-            createTag: async (token: string, tag: Partial<TagItem>) => {
+            createTag: async (sessionKey: string, tag: Partial<TagItem>) => {
                 try {
-                    const res = await fetch(`${API_URL}/api/tags`, {
+                    const res = await backendFetch("/api/tags", {
                         method: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                            "Authorization": `Bearer ${token}`
-                        },
+                        headers: { "Content-Type": "application/json" },
                         body: JSON.stringify(tag)
-                    });
+                    }, sessionKey);
+                    if (res.status === 401) useAuthStore.getState().forgetSession(sessionKey);
                     if (res.ok) {
                         const saved = await readApiJson<TagItem>(res, "No se pudo leer la etiqueta creada.");
-                        if (useAuthStore.getState().token !== token) return false;
+                        if (useAuthStore.getState().sessionKey !== sessionKey) return false;
                         set((state) => ({ tags: [...state.tags, saved] }));
                         return true;
                     }
@@ -384,13 +375,11 @@ export const useCvStore = create<CvStore>()(
                     return false;
                 }
             },
-            deleteTagApi: async (token: string, id: number) => {
+            deleteTagApi: async (sessionKey: string, id: number) => {
                 try {
-                    const res = await fetch(`${API_URL}/api/tags/${id}`, {
-                        method: "DELETE",
-                        headers: { "Authorization": `Bearer ${token}` }
-                    });
-                    if (res.ok && useAuthStore.getState().token === token) {
+                    const res = await backendFetch(`/api/tags/${id}`, { method: "DELETE" }, sessionKey);
+                    if (res.status === 401) useAuthStore.getState().forgetSession(sessionKey);
+                    if (res.ok && useAuthStore.getState().sessionKey === sessionKey) {
                         set((state) => {
                             const deletedTag = state.tags.find((tag) => tag.id === id);
                             if (!deletedTag) return state;

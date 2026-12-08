@@ -1,4 +1,5 @@
 import { readApiJson } from "./api-response";
+import { sessionFetch } from "./session-http";
 import type { CvPrintLayout, CvPrintPage } from "./cv-print";
 
 let exportRouteReady: Promise<void> | undefined;
@@ -38,7 +39,7 @@ async function embedPhoto(source: HTMLImageElement, output: HTMLImageElement, si
     }
 }
 
-async function requestCvPdf(token: string, layout: CvPrintLayout, mode: "preview" | "download", signal?: AbortSignal) {
+async function requestCvPdf(sessionKey: string, layout: CvPrintLayout, mode: "preview" | "download", signal?: AbortSignal) {
     const preview = document.querySelector<HTMLDivElement>(".cv-print-source > .cv-document");
     if (!preview) throw new Error("La vista previa todavía no está lista.");
     const copy = preview.cloneNode(true) as HTMLDivElement;
@@ -48,21 +49,21 @@ async function requestCvPdf(token: string, layout: CvPrintLayout, mode: "preview
     await prepareCvExport();
 
     const params = new URLSearchParams({ mode, layout });
-    return fetch(`/api/pdf?${params}`, {
+    return sessionFetch(`/api/pdf?${params}`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "text/html; charset=UTF-8" },
+        headers: { "Content-Type": "text/html; charset=UTF-8" },
         body: copy.outerHTML,
         signal,
-    });
+    }, sessionKey);
 }
 
-export async function previewCv(token: string, layout: CvPrintLayout, signal: AbortSignal) {
-    const response = await requestCvPdf(token, layout, "preview", signal);
+export async function previewCv(sessionKey: string, layout: CvPrintLayout, signal: AbortSignal) {
+    const response = await requestCvPdf(sessionKey, layout, "preview", signal);
     return readApiJson<{ pages: CvPrintPage[] }>(response, "No se pudo preparar la vista previa.");
 }
 
-export async function exportCv(token: string, layout: CvPrintLayout) {
-    const response = await requestCvPdf(token, layout, "download");
+export async function exportCv(sessionKey: string, layout: CvPrintLayout) {
+    const response = await requestCvPdf(sessionKey, layout, "download");
     if (response.status === 402) return null;
     if (!response.ok) await readApiJson<never>(response, "No se pudo descargar el CV.");
     const credits = response.headers.get("X-Download-Credits");

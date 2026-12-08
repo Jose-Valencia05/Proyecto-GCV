@@ -22,6 +22,7 @@ const dmSerif = localFont({
 });
 
 import { Toaster } from "@/components/ui/toaster";
+import { LegacyAuthCleanup } from "@/components/LegacyAuthCleanup";
 
 export const metadata: Metadata = {
   title: "GCV | Generador de CV",
@@ -39,6 +40,7 @@ export default function RootLayout({
       className={`${inter.variable} ${manrope.variable} ${dmSerif.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-background text-on-surface font-body selection:bg-primary selection:text-on-primary">
+        <LegacyAuthCleanup />
         {children}
         <Toaster />
       </body>

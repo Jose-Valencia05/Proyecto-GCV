@@ -4,48 +4,50 @@ import { useRef, useState } from "react";
 import { ImageIcon, Info, LoaderCircle, Trash2, Upload } from "lucide-react";
 import { useCvStore, CvStore } from "../../store/useCvStore";
 import { useAuthStore } from "../../store/useAuthStore";
-import { API_URL } from "@/lib/config";
+import { backendFetch } from "@/lib/session-http";
 import { readApiJson } from "@/lib/api-response";
 
-export default function SidebarAssets() {
+export default function SidebarAssets({ photoSrc, photoError, photoLoading }: {
+    photoSrc?: string;
+    photoError?: string;
+    photoLoading: boolean;
+}) {
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const uploadPending = useRef(false);
     const [isDragging, setIsDragging] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
+    const [uploadError, setUploadError] = useState<string>();
     
-    const token = useAuthStore(state => state.token);
+    const sessionKey = useAuthStore(state => state.sessionKey);
     const photoUrl = useCvStore((state: CvStore) => state.data.header.photoUrl);
     const includePhoto = useCvStore((state: CvStore) => state.data.header.includePhoto);
     const updateHeader = useCvStore((state: CvStore) => state.updateHeader);
 
     const handleFile = async (file: File) => {
-        if (!file.type.startsWith('image/')) {
-            alert('Por favor sube una imagen válida');
-            return;
-        }
+        if (!sessionKey || uploadPending.current) return;
 
+        uploadPending.current = true;
         setIsUploading(true);
+        setUploadError(undefined);
         const formData = new FormData();
         formData.append('file', file);
 
         try {
-            const res = await fetch(`${API_URL}/api/cv/upload-photo`, {
+            const res = await backendFetch("/api/cv/upload-photo", {
                 method: 'POST',
-                headers: {
-                    "Authorization": `Bearer ${token}`
-                },
                 body: formData
-            });
+            }, sessionKey);
+            if (res.status === 401) useAuthStore.getState().forgetSession(sessionKey);
 
-            if (res.ok) {
-                const data = await readApiJson<{ url: string }>(res, "No se pudo leer la URL de la imagen.");
-                updateHeader('photoUrl', data.url);
-            } else {
-                alert('Error al subir la imagen');
+            if (res.status === 413) throw new Error("La fotografía debe pesar como máximo 5 MB.");
+            const data = await readApiJson<{ url: string }>(res, "No se pudo subir la fotografía.");
+            if (useAuthStore.getState().sessionKey === sessionKey) updateHeader("photoUrl", data.url);
+        } catch (error) {
+            if (useAuthStore.getState().sessionKey === sessionKey) {
+                setUploadError(error instanceof Error ? error.message : "No se pudo subir la fotografía.");
             }
-        } catch (e) {
-            console.error('Upload error:', e);
-            alert('Error de conexión al subir imagen');
         } finally {
+            uploadPending.current = false;
             setIsUploading(false);
         }
     };
@@ -71,6 +73,7 @@ export default function SidebarAssets() {
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
+        e.target.value = "";
         if (file) {
             handleFile(file);
         }
@@ -90,7 +93,7 @@ export default function SidebarAssets() {
                     type="file" 
                     ref={fileInputRef} 
                     className="hidden" 
-                    accept="image/*"
+                    accept="image/jpeg,image/png,.jpg,.jpeg,.png"
                     onChange={handleFileChange}
                 />
                 
@@ -99,6 +102,7 @@ export default function SidebarAssets() {
                     onDragLeave={handleDragLeave}
                     onDrop={handleDrop}
                     onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploading}
                     className={`w-full py-4 border-2 border-dashed ${isDragging ? 'border-primary bg-primary/20' : 'border-primary/40 hover:border-primary bg-primary/5 hover:bg-primary/10'} transition-colors rounded-lg flex flex-col items-center justify-center gap-2 text-primary cursor-pointer mb-4`}
                 >
                     {isUploading ? <LoaderCircle size={20} className="motion-safe:animate-spin" aria-hidden="true" /> : <Upload size={20} aria-hidden="true" />}
@@ -106,6 +110,7 @@ export default function SidebarAssets() {
                         {isUploading ? 'Subiendo...' : 'Arrastra o Haz Clic para Subir Fotografía'}
                     </span>
                 </button>
+                {uploadError && <p role="alert" className="text-sm text-error">{uploadError}</p>}
             </div>
 
             <div>
@@ -113,8 +118,11 @@ export default function SidebarAssets() {
                 
                 <div className="flex justify-center">
                     <div className="w-32 h-32 aspect-square bg-surface-container-highest rounded-md flex items-center justify-center relative overflow-hidden group border border-surface-container-high">
-                        {photoUrl ? (
-                            <img src={photoUrl} alt="CV Photo" className="w-full h-full object-cover" />
+                        {photoSrc ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={photoSrc} alt="Fotografía del CV" className="w-full h-full object-cover" />
+                        ) : photoLoading ? (
+                            <LoaderCircle size={24} className="motion-safe:animate-spin" role="status" aria-label="Cargando fotografía" />
                         ) : (
                             <ImageIcon size={28} className="text-on-surface-variant opacity-60" aria-hidden="true" />
                         )}
@@ -125,6 +133,7 @@ export default function SidebarAssets() {
                         )}
                     </div>
                 </div>
+                {photoError && <p role="alert" className="mt-2 text-sm text-error">{photoError}</p>}
             </div>
 
             <div className="mt-auto">

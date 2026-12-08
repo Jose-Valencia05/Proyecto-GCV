@@ -3,6 +3,7 @@
 import { CVData, SummaryItem } from "../../../store/useCvStore";
 import { formatEducationDetails, formatLanguageLevel, visibleSkillGroups } from "@/lib/cv-fields";
 import { ContactLinks } from "../ContactLinks";
+import { CvRichText } from "../CvRichText";
 
 interface Props {
     data: CVData;
@@ -29,10 +30,7 @@ export default function FaangTemplate({ data, activeSummary }: Props) {
             {/* SUMMARY */}
             {activeSummary && (
                 <div className="cv-resume-section">
-                    <div
-                        className="cv-rich-text"
-                        dangerouslySetInnerHTML={{ __html: activeSummary.content }}
-                    />
+                    <CvRichText className="cv-rich-text" html={activeSummary.content} />
                 </div>
             )}
 
@@ -56,10 +54,7 @@ export default function FaangTemplate({ data, activeSummary }: Props) {
                                         ].filter(Boolean).join(" - ")}
                                     </div>
                                 </div>
-                                <div
-                                    className="cv-rich-text cv-entry-description"
-                                    dangerouslySetInnerHTML={{ __html: exp.description }}
-                                />
+                                <CvRichText className="cv-rich-text cv-entry-description" html={exp.description} />
                             </div>
                         ))}
                     </div>

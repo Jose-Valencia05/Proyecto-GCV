@@ -1,128 +1,98 @@
 package com.cvgenerator.controller;
 
 import com.cvgenerator.entity.User;
-import com.cvgenerator.security.JwtUtil;
+import com.cvgenerator.repository.UserRepository;
+import com.cvgenerator.security.AccountSession;
 import com.cvgenerator.service.AuthService;
-import org.springframework.beans.factory.annotation.Autowired;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/auth")
+@RequiredArgsConstructor
 public class AuthController {
+    private final AuthService authService;
+    private final AuthenticationManager authenticationManager;
+    private final UserRepository userRepository;
+    private final AccountSession sessions;
 
-    @Autowired
-    private AuthService authService;
-
-    @Autowired
-    private AuthenticationManager authenticationManager;
-
-    @Autowired
-    private JwtUtil jwtUtil;
-
-    @Autowired
-    private com.cvgenerator.repository.UserRepository userRepository;
+    @GetMapping("/csrf")
+    public ResponseEntity<Map<String, String>> csrf(CsrfToken csrf) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("csrf", csrf.getToken()));
+    }
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody Map<String, String> request) {
+    public ResponseEntity<?> register(@RequestBody Map<String, String> fields, HttpServletRequest request,
+                                      HttpServletResponse response) {
+        String email = fields.get("email");
+        String password = fields.get("password");
+        String fullName = fields.get("fullName");
+        if (email == null || password == null || fullName == null) return missingFields();
+
         try {
-            String email = request.get("email");
-            String password = request.get("password");
-            String fullName = request.get("fullName");
-
-            if (email == null || password == null || fullName == null) {
-                return ResponseEntity.badRequest().body(Map.of("error", "Completa los campos obligatorios."));
-            }
-
             User user = authService.registerUser(email, password, fullName);
-            String token = jwtUtil.generateToken(user.getEmail());
-
-            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
-                "message", "User registered successfully",
-                "token", token,
-                "user", Map.of(
-                        "id", user.getId(),
-                        "email", user.getEmail(),
-                        "fullName", user.getFullName(),
-                        "downloadCredits", user.getDownloadCredits()
-                )
-            ));
+            return sessionResponse(HttpStatus.CREATED, user, sessions.start(user.getEmail(), request, response));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody Map<String, String> request) {
-        String email = request.get("email");
-        String password = request.get("password");
-
-        if (email == null || password == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Completa los campos obligatorios."));
-        }
+    public ResponseEntity<?> login(@RequestBody Map<String, String> fields, HttpServletRequest request,
+                                   HttpServletResponse response) {
+        String email = fields.get("email");
+        String password = fields.get("password");
+        if (email == null || password == null) return missingFields();
 
         try {
             Authentication authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(email, password)
-            );
-            SecurityContextHolder.getContext().setAuthentication(authentication);
-
-            Optional<User> userOpt = authService.authenticate(email, password);
-            if (userOpt.isPresent()) {
-                User user = userOpt.get();
-                String token = jwtUtil.generateToken(user.getEmail());
-                return ResponseEntity.ok(Map.of(
-                    "message", "Login successful",
-                    "token", token,
-                    "user", Map.of(
-                            "id", user.getId(),
-                            "email", user.getEmail(),
-                            "fullName", user.getFullName(),
-                            "downloadCredits", user.getDownloadCredits()
-                    )
-                ));
+                    UsernamePasswordAuthenticationToken.unauthenticated(email, password));
+            User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+            if (user != null) {
+                return sessionResponse(HttpStatus.OK, user, sessions.start(user.getEmail(), request, response));
             }
-        } catch (Exception e) {
+        } catch (AuthenticationException e) {
             return invalidCredentials();
         }
-
         return invalidCredentials();
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<?> getMe(Authentication authentication, HttpServletRequest request) {
+        String key = sessions.key(request);
+        if (authentication == null || !authentication.isAuthenticated() || key == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Inicia sesión para continuar."));
+        }
+        return userRepository.findByEmail(authentication.getName())
+                .<ResponseEntity<?>>map(user -> sessionResponse(HttpStatus.OK, user, key))
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "No se encontró la cuenta.")));
+    }
+
+    private ResponseEntity<Map<String, Object>> sessionResponse(HttpStatus status, User user, String key) {
+        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(Map.of(
+                "sessionKey", key,
+                "user", Map.of("id", user.getId(), "email", user.getEmail(), "fullName", user.getFullName(),
+                        "downloadCredits", user.getDownloadCredits(),
+                        "avatarUrl", user.getAvatarUrl() != null ? user.getAvatarUrl() : "")));
+    }
+
+    private ResponseEntity<Map<String, String>> missingFields() {
+        return ResponseEntity.badRequest().body(Map.of("error", "Completa los campos obligatorios."));
     }
 
     private ResponseEntity<Map<String, String>> invalidCredentials() {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Correo o contraseña incorrectos."));
-    }
-
-    @GetMapping("/me")
-    public ResponseEntity<?> getMe(Authentication authentication) {
-        if (authentication == null || !authentication.isAuthenticated()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Inicia sesión para continuar."));
-        }
-
-        String email = authentication.getName();
-        Optional<User> userOpt = userRepository.findByEmail(email);
-
-        if (userOpt.isPresent()) {
-            User user = userOpt.get();
-            return ResponseEntity.ok(Map.of(
-                    "user", Map.of(
-                            "id", user.getId(),
-                            "email", user.getEmail(),
-                            "fullName", user.getFullName(),
-                            "downloadCredits", user.getDownloadCredits(),
-                            "avatarUrl", user.getAvatarUrl() != null ? user.getAvatarUrl() : ""
-                    )
-            ));
-        }
-
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "No se encontró la cuenta."));
     }
 }

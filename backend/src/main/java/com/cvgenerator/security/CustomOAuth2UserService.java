@@ -6,9 +6,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
 import java.util.Optional;
 
 @Service
@@ -61,6 +63,8 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
 
         userRepository.save(user);
 
-        return oauth2User; // We can return the default OAuth2User or wrap it. The SuccessHandler will need to generate JWT.
+        var attributes = new HashMap<>(oauth2User.getAttributes());
+        attributes.put("gcvAccountEmail", user.getEmail());
+        return new DefaultOAuth2User(oauth2User.getAuthorities(), attributes, "gcvAccountEmail");
     }
 }

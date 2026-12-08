@@ -18,8 +18,9 @@ import { useAuthStore } from "../../store/useAuthStore";
 import { useToast } from "@/hooks/use-toast";
 
 export function SettingsPanel() {
-  const token = useAuthStore((state) => state.token) || "";
+  const sessionKey = useAuthStore((state) => state.sessionKey) || "";
   const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
   const data = useCvStore((state: CvStore) => state.data);
   const updateTemplateType = useCvStore((state: CvStore) => state.updateTemplateType);
   const tags = useCvStore((state: CvStore) => state.tags);
@@ -29,11 +30,23 @@ export function SettingsPanel() {
 
   const [newTagName, setNewTagName] = useState("");
   const [newTagColor, setNewTagColor] = useState("#3b82f6");
+  const [signingOut, setSigningOut] = useState(false);
+
+  const handleLogout = async () => {
+    setSigningOut(true);
+    try {
+      await logout();
+    } catch {
+      toast({ title: "No se pudo cerrar sesión", variant: "destructive" });
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   const handleCreateTag = async () => {
     const name = newTagName.trim();
-    if (token && name) {
-      if (!await createTag(token, { name, colorCode: newTagColor })) {
+    if (sessionKey && name) {
+      if (!await createTag(sessionKey, { name, colorCode: newTagColor })) {
         toast({ title: "No se pudo crear la etiqueta", variant: "destructive" });
         return;
       }
@@ -43,7 +56,7 @@ export function SettingsPanel() {
   };
 
   const handleDeleteTag = async (id: number) => {
-    if (!token || !await deleteTagApi(token, id)) {
+    if (!sessionKey || !await deleteTagApi(sessionKey, id)) {
       toast({ title: "No se pudo eliminar la etiqueta", variant: "destructive" });
     }
   };
@@ -82,6 +95,9 @@ export function SettingsPanel() {
                 <label htmlFor="settings-email" className="text-sm font-medium">Correo electrónico</label>
                 <input id="settings-email" readOnly type="email" value={user?.email || ""} className="min-w-0 rounded-lg border border-input bg-surface-container p-2" />
               </div>
+              <Button type="button" variant="outline" onClick={handleLogout} disabled={signingOut}>
+                Cerrar sesión
+              </Button>
             </TabsContent>
             <TabsContent value="format" className="mt-4 space-y-4">
               <div className="space-y-1">

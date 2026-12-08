@@ -3,6 +3,7 @@ import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium, type Browser } from "playwright-core";
 import sanitizeHtml from "sanitize-html";
+import { cvTextTags } from "./cv-rich-text";
 import { originalFooterStyles, type CvPrintLayout } from "./cv-print";
 
 const assetsDirectory = path.join(process.cwd(), "public", "cv");
@@ -11,7 +12,7 @@ let printBrowser: Promise<Browser> | undefined;
 
 function safeDocument(html: string) {
     return sanitizeHtml(html, {
-        allowedTags: ["div", "span", "p", "br", "strong", "b", "em", "i", "u", "s", "ul", "ol", "li", "a", "blockquote", "hr", "code", "pre", "h1", "h2", "h3", "h4", "img", "svg", "path"],
+        allowedTags: ["div", "span", "img", "svg", "path", ...cvTextTags],
         allowedAttributes: {
             "*": ["class"],
             div: ["style"],
@@ -23,7 +24,7 @@ function safeDocument(html: string) {
         },
         allowedClasses: { "*": [/^[a-zA-Z][a-zA-Z0-9_-]*$/] },
         allowedStyles: { div: { width: [/^(?:[0-9]{1,2}(?:\.[0-9]+)?|100)%$/] } },
-        allowedSchemes: ["http", "https"],
+        allowedSchemes: ["http", "https", "mailto", "tel"],
         allowedSchemesByTag: { img: ["data"] },
         allowProtocolRelative: false,
         parser: { lowerCaseAttributeNames: false },

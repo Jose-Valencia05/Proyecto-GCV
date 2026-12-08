@@ -11,13 +11,15 @@ import type { CvPrintLayout } from "@/lib/cv-print";
 import { SettingsPanel } from "./SettingsPanel";
 import { PaywallDialog } from "./PaywallDialog";
 
-export default function Header({ photosOpen, onTogglePhotos, printLayout }: {
+export default function Header({ photosOpen, onTogglePhotos, printLayout, photoLoading, photoError }: {
     photosOpen: boolean | null;
     onTogglePhotos: () => void;
     printLayout: CvPrintLayout;
+    photoLoading: boolean;
+    photoError?: string;
 }) {
     const { saveMyCV, isSaving } = useCvStore();
-    const { token, user, updateCredits } = useAuthStore();
+    const { sessionKey, user, updateCredits } = useAuthStore();
     const { toast } = useToast();
     
     const [isExporting, setIsExporting] = useState(false);
@@ -25,11 +27,11 @@ export default function Header({ photosOpen, onTogglePhotos, printLayout }: {
     const [showPaywall, setShowPaywall] = useState(false);
 
     const handleSave = async () => {
-        if (!token) {
+        if (!sessionKey) {
             toast({ title: "Error", description: "No has iniciado sesión", variant: "destructive" });
             return;
         }
-        const success = await saveMyCV(token);
+        const success = await saveMyCV(sessionKey);
         if (success) {
             toast({ title: "Éxito", description: "Borrador guardado correctamente" });
         } else {
@@ -42,7 +44,11 @@ export default function Header({ photosOpen, onTogglePhotos, printLayout }: {
     };
 
     const handleExport = async () => {
-        if (!token || !user || exportPending.current) return;
+        if (!sessionKey || !user || exportPending.current || photoLoading) return;
+        if (photoError) {
+            toast({ title: "No se pudo exportar el PDF", description: photoError, variant: "destructive" });
+            return;
+        }
 
         if (user.downloadCredits <= 0) {
             setShowPaywall(true);
@@ -54,8 +60,8 @@ export default function Header({ photosOpen, onTogglePhotos, printLayout }: {
         setIsExporting(true);
 
         try {
-            const downloadResult = await exportCv(token, printLayout);
-            if (useAuthStore.getState().token !== token) return;
+            const downloadResult = await exportCv(sessionKey, printLayout);
+            if (useAuthStore.getState().sessionKey !== sessionKey) return;
             if (!downloadResult) {
                 updateCredits(0);
                 setShowPaywall(true);
@@ -106,9 +112,9 @@ export default function Header({ photosOpen, onTogglePhotos, printLayout }: {
                     </button>
                     <button type="button"
                         onClick={handleExport}
-                        disabled={isExporting}
+                        disabled={isExporting || photoLoading}
                         aria-label={`Exportar PDF (${credits})`}
-                        aria-busy={isExporting}
+                        aria-busy={isExporting || photoLoading}
                         className="ml-auto inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-3 text-sm font-bold text-on-primary hover:bg-primary-container disabled:opacity-60"
                     >
                         {isExporting ? <LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
