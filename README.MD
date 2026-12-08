@@ -7,7 +7,7 @@ Generador de currículums a partir de un perfil profesional reutilizable. Regist
 1. Crea una cuenta o inicia sesión y completa tu perfil en el editor. Desde **Configuración → Etiquetas**, crea etiquetas como `Backend`, `QA` o `Docencia`.
 2. Asigna las etiquetas a tus experiencias, grupos de habilidades y resúmenes. Guarda cada resumen desde su propio editor.
 3. Usa **Filtrar CV por etiquetas** para preparar una versión. La vista previa y el PDF incluyen las experiencias y grupos de habilidades que coincidan con al menos una etiqueta. Para el resumen, se usa el activo si coincide o el primer resumen coincidente. Sin coincidencias, el CV omite el resumen.
-4. Elige **Original**, **Harvard** o **FAANG** en **Configuración → Formato**. La vista previa muestra las hojas A4 y sus saltos de página. Con **Ajuste de impresión** puedes elegir **Normal** o **Compacto**. El ajuste compacto reduce el interlineado y el espacio entre bloques.
+4. Elige **Original**, **Harvard** o **FAANG** junto a la vista previa o en **Configuración → Formato**. La vista previa muestra las hojas A4 y sus saltos de página. Con **Ajuste de impresión** puedes elegir **Normal** o **Compacto**. El ajuste compacto reduce el interlineado y el espacio entre bloques.
 5. Pulsa **Exportar PDF** para descargar con el ajuste elegido. **Quitar filtros** vuelve a mostrar el contenido completo con el resumen activo.
 
 El encabezado y los idiomas son comunes a todas las versiones. En **Formación Académica** y **Certificaciones**, cada ficha tiene su propia casilla de visibilidad. En **Experiencia Laboral**, la flecha de cada ficha pliega sus campos en el editor y deja visibles la empresa, el puesto y el periodo. El filtro vive en la sesión del editor y el autoguardado conserva el perfil completo.
@@ -102,6 +102,8 @@ Publica Next.js en el origen HTTPS del sitio y deja Spring accesible desde Next.
 | `CV_BACKEND_URL` en Next.js | URL interna de Spring. |
 | `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD` | Conexión a la base de datos del entorno. Respalda la base y aplica los scripts pendientes antes de arrancar. |
 | `CV_SESSION_SECURE` en Spring | `true` para el origen HTTPS. Spring guarda las sesiones en memoria de cada instancia. Al reiniciar esa instancia, sus usuarios tendrán que iniciar sesión de nuevo. |
+| `CV_PRIVACY_ADDRESS` en Next.js | Domicilio autorizado para el aviso de privacidad. En local se lee de `frontend/.env.local`. En el piloto se define en el archivo de entorno de Compose. |
+| `CV_SITE_ORIGIN` en Next.js | Origen canónico HTTPS de una instalación que deba indexarse. El piloto deja el valor vacío y solicita a los robots que excluyan el sitio. |
 | `CV_PHOTOS_DIRECTORY` en Spring | Ruta absoluta a un directorio persistente y privado con permiso de escritura para la aplicación. Inclúyelo en el respaldo junto con la base de datos. |
 | Chromium en el servidor de Next.js | Instálalo con Playwright o indica un ejecutable disponible mediante `CV_PDF_CHROMIUM_EXECUTABLE`. |
 | OAuth, si se habilita | Usa el origen HTTPS en `CV_PUBLIC_ORIGIN` y registra los callbacks de ese dominio. Define las variables `NEXT_PUBLIC_*` del proveedor antes de compilar Next.js. |
@@ -127,6 +129,10 @@ El plan de operación del piloto en `server-y520` documenta Docker Compose, Tail
 Al rebasar una cuota, la API responde `429` con `Retry-After` en segundos. El exportador admite dos trabajos simultáneos. Cuando ambos están ocupados devuelve `503` con `Retry-After: 2`. La lectura del HTML, la impresión y la conversión a imágenes tienen plazos independientes. La vista previa espera a que el usuario deje de editar antes de solicitar un nuevo render. El saldo se descuenta al completar la generación del PDF de descarga.
 
 El stack del piloto habilita `CV_TRUST_TAILSCALE_PROXY=true` porque Next.js escucha en loopback y Tailscale establece el origen reenviado. La variable está desactivada por defecto. Si el origen no se puede verificar, los registros comparten la cuota de origen desconocido. Los contadores se conservan en memoria y se reinician al reiniciar Next.js.
+
+El inicio de sesión y la confirmación de la contraseña actual comparten una cuota de 12 intentos por origen y 120 por instancia cada 10 minutos. Las cuotas del registro son independientes. Los formularios reutilizan el token CSRF durante la sesión y lo renuevan si Spring rechaza explícitamente el anterior.
+
+La recuperación y la solicitud de eliminación de cuenta se tramitan provisionalmente por correo. La interfaz abre un borrador dirigido al contacto del aviso. Confirma la identidad antes de tramitar la solicitud. Las cuentas con contraseña propia pueden cambiarla desde **Configuración → Cuenta**. El cambio revoca las sesiones anteriores.
 
 ## Comprobaciones
 

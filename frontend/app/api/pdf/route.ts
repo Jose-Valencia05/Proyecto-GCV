@@ -108,6 +108,10 @@ export async function POST(request: Request) {
 
             phase = "confirmación del crédito";
             const debit = await fetch(backendUrl("/api/wallet/consume"), { ...options, method: "POST", signal: AbortSignal.timeout(10_000) });
+            if (debit.headers.get("x-csrf-invalid") === "1") {
+                return Response.json({ error: "La sesión cambió. Intenta de nuevo." },
+                    { status: 403, headers: { "X-CSRF-Invalid": "1", "Cache-Control": "no-store" } });
+            }
             if (!debit.ok) return failure("No se pudo confirmar el crédito de descarga.", debit.status);
             const balance = await debit.json();
             if (typeof balance.downloadCredits !== "number") return failure("No se pudo verificar el saldo actualizado.", 502);

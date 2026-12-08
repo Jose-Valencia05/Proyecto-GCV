@@ -6,6 +6,7 @@ import { useCvStore, CvStore } from "../../store/useCvStore";
 import { useAuthStore } from "../../store/useAuthStore";
 import { backendFetch } from "@/lib/session-http";
 import { readApiJson } from "@/lib/api-response";
+import { PhotoCropDialog, type CropPhoto } from "./PhotoCropDialog";
 
 export default function SidebarAssets({ photoSrc, photoError, photoLoading }: {
     photoSrc?: string;
@@ -17,6 +18,8 @@ export default function SidebarAssets({ photoSrc, photoError, photoLoading }: {
     const [isDragging, setIsDragging] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const [uploadError, setUploadError] = useState<string>();
+    const [cropPhoto, setCropPhoto] = useState<CropPhoto>();
+    const readingPhoto = useRef(false);
     
     const sessionKey = useAuthStore(state => state.sessionKey);
     const photoUrl = useCvStore((state: CvStore) => state.data.header.photoUrl);
@@ -52,6 +55,38 @@ export default function SidebarAssets({ photoSrc, photoError, photoLoading }: {
         }
     };
 
+    const choosePhoto = async (file: File) => {
+        if (!sessionKey || readingPhoto.current || uploadPending.current || cropPhoto) return;
+        setUploadError(undefined);
+        if (file.size > 5 * 1024 * 1024) {
+            setUploadError("La fotografía debe pesar como máximo 5 MB.");
+            return;
+        }
+        if (!(file.type === "image/jpeg" || file.type === "image/png" || (!file.type && /\.(?:jpe?g|png)$/i.test(file.name)))) {
+            setUploadError("Elige una fotografía JPEG o PNG.");
+            return;
+        }
+        readingPhoto.current = true;
+        try {
+            const image = await createImageBitmap(file);
+            try {
+                if (image.width > 4096 || image.height > 4096) {
+                    setUploadError("La fotografía debe medir hasta 4096 píxeles por lado.");
+                } else if (image.width === image.height) {
+                    await handleFile(file);
+                } else if (useAuthStore.getState().sessionKey === sessionKey) {
+                    setCropPhoto({ file, width: image.width, height: image.height });
+                }
+            } finally {
+                image.close();
+            }
+        } catch {
+            setUploadError("No se pudo leer la fotografía.");
+        } finally {
+            readingPhoto.current = false;
+        }
+    };
+
     const handleDragOver = (e: React.DragEvent) => {
         e.preventDefault();
         setIsDragging(true);
@@ -67,7 +102,7 @@ export default function SidebarAssets({ photoSrc, photoError, photoLoading }: {
         setIsDragging(false);
         const file = e.dataTransfer.files[0];
         if (file) {
-            handleFile(file);
+            void choosePhoto(file);
         }
     };
 
@@ -75,12 +110,13 @@ export default function SidebarAssets({ photoSrc, photoError, photoLoading }: {
         const file = e.target.files?.[0];
         e.target.value = "";
         if (file) {
-            handleFile(file);
+            void choosePhoto(file);
         }
     };
 
     return (
         <div className="flex h-full flex-col gap-5 overflow-y-auto border-r border-border bg-surface-container-low p-4 shadow-lg lg:shadow-none">
+            {cropPhoto && <PhotoCropDialog photo={cropPhoto} onClose={() => setCropPhoto(undefined)} onUpload={handleFile} />}
             <div>
                 <h2 className="mb-4 font-editorial text-2xl font-normal">Fotografía</h2>
                 <label className="mb-4 flex cursor-pointer items-center gap-2 text-sm font-medium text-on-surface">

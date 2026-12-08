@@ -2,9 +2,13 @@ package com.cvgenerator.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.cvgenerator.entity.Asset;
+import com.cvgenerator.entity.Summary;
+import com.cvgenerator.entity.Tag;
 import com.cvgenerator.entity.TransactionLedger;
 import com.cvgenerator.entity.User;
 import com.cvgenerator.repository.AssetRepository;
+import com.cvgenerator.repository.SummaryRepository;
+import com.cvgenerator.repository.TagRepository;
 import com.cvgenerator.repository.TransactionLedgerRepository;
 import com.cvgenerator.repository.UserRepository;
 import com.cvgenerator.security.AccountSession;
@@ -14,6 +18,8 @@ import com.cvgenerator.security.OAuth2AuthenticationSuccessHandler;
 import com.cvgenerator.security.SecurityConfig;
 import com.cvgenerator.service.AssetService;
 import com.cvgenerator.service.AuthService;
+import com.cvgenerator.service.SummaryService;
+import com.cvgenerator.service.TagService;
 import com.cvgenerator.service.WalletService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -55,16 +61,18 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest({AssetController.class, WalletController.class, AuthController.class})
+@WebMvcTest({AssetController.class, WalletController.class, AuthController.class, TagController.class, SummaryController.class})
 @Import({SecurityConfig.class, AccountSession.class, CustomUserDetailsService.class, OAuth2AuthenticationSuccessHandler.class,
-        AssetService.class, WalletService.class})
+        AssetService.class, WalletService.class, AuthService.class, TagService.class, SummaryService.class})
 class PrivatePhotoAndWalletApiTest {
     private static final String OWNER = "owner@example.test";
     private static final String OTHER_ACCOUNT = "other@example.test";
@@ -78,7 +86,8 @@ class PrivatePhotoAndWalletApiTest {
     @MockBean UserRepository users;
     @MockBean TransactionLedgerRepository ledger;
     @MockBean CustomOAuth2UserService oauth;
-    @MockBean AuthService authService;
+    @MockBean TagRepository tags;
+    @MockBean SummaryRepository summaries;
 
     private User owner;
 
@@ -186,11 +195,104 @@ class PrivatePhotoAndWalletApiTest {
         var second = login(OTHER_ACCOUNT);
         String token = csrf(second.http());
         mvc.perform(post("/api/wallet/consume").session(second.http()).header(AccountSession.HEADER, second.key()))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden()).andExpect(header().string("X-CSRF-Invalid", "1"));
         mvc.perform(post("/api/wallet/consume").session(second.http())
                         .header(AccountSession.HEADER, first.key()).header("X-CSRF-TOKEN", token))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(ledger);
+    }
+
+    @Test
+    void guardsTagsAndSummariesForTwoSignedInAccounts() throws Exception {
+        var first = login(OWNER);
+        var second = login(OTHER_ACCOUNT);
+        var otherUser = users.findByEmail(OTHER_ACCOUNT);
+        when(users.findByEmailForUpdate(OWNER)).thenReturn(Optional.of(owner));
+        when(users.findByEmailForUpdate(OTHER_ACCOUNT)).thenReturn(otherUser);
+        Tag tag = new Tag();
+        tag.setId(51L);
+        tag.setUser(owner);
+        tag.setTagName("Docencia");
+        tag.setColorCode("#123456");
+        Summary summary = new Summary();
+        summary.setId(71L);
+        summary.setUser(owner);
+        summary.setContent("<p>Resumen privado.</p>");
+        when(tags.findByUserId(1L)).thenReturn(List.of(tag));
+        when(summaries.findByUserIdOrderByIdAsc(1L)).thenReturn(List.of(summary));
+
+        mvc.perform(get("/api/tags").session(first.http()).header(AccountSession.HEADER, first.key()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(51));
+        mvc.perform(get("/api/summaries").session(second.http()).header(AccountSession.HEADER, second.key()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/tags").session(second.http()).header(AccountSession.HEADER, second.key()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/summaries").session(first.http()).header(AccountSession.HEADER, first.key()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(71));
+
+        String csrf = csrf(second.http());
+        for (String path : List.of("/api/tags/51", "/api/summaries/71")) {
+            mvc.perform(put(path).session(second.http()).header(AccountSession.HEADER, second.key())
+                            .header("X-CSRF-TOKEN", csrf).contentType("application/json").content("{}"))
+                    .andExpect(status().isNotFound());
+            mvc.perform(delete(path).session(second.http()).header(AccountSession.HEADER, second.key())
+                            .header("X-CSRF-TOKEN", csrf))
+                    .andExpect(status().isNotFound());
+        }
+        verify(tags, never()).delete(any());
+        verify(summaries, never()).delete(any());
+    }
+
+    @Test
+    void reportsDuplicateAndEmptyTagsAndRejectsAnEmptyFormattedSummary() throws Exception {
+        var session = login(OWNER);
+        var csrf = csrf(session.http());
+        when(users.findByEmailForUpdate(OWNER)).thenReturn(Optional.of(owner));
+        when(tags.existsByUserIdAndTagName(1L, "Docencia")).thenReturn(true);
+        mvc.perform(post("/api/tags").session(session.http()).header(AccountSession.HEADER, session.key())
+                        .header("X-CSRF-TOKEN", csrf).contentType("application/json").content("{\"name\":\" Docencia \"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("Ya existe una etiqueta con ese nombre."));
+        mvc.perform(post("/api/tags").session(session.http()).header(AccountSession.HEADER, session.key())
+                        .header("X-CSRF-TOKEN", csrf).contentType("application/json").content("{\"name\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/summaries").session(session.http()).header(AccountSession.HEADER, session.key())
+                        .header("X-CSRF-TOKEN", csrf).contentType("application/json").content("{\"content\":\"<p>&nbsp;<br></p>\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").isString());
+        verify(summaries, never()).save(any());
+    }
+
+    @Test
+    void registrationValidatesNameEmailPasswordAndPolicyAcknowledgement() throws Exception {
+        MockHttpSession http = new MockHttpSession();
+        String csrf = csrf(http);
+        String password = "a-new-test-password";
+        for (Map<String, Object> invalid : List.<Map<String, Object>>of(
+                Map.of("email", "new@example.test", "password", password, "fullName", "Persona", "acceptedPolicies", false),
+                Map.of("email", "new@example.test", "password", password, "fullName", "   ", "acceptedPolicies", true),
+                Map.of("email", "name@host", "password", password, "fullName", "Persona", "acceptedPolicies", true),
+                Map.of("email", "new@example.test", "password", "x", "fullName", "Persona", "acceptedPolicies", true))) {
+            mvc.perform(post("/api/auth/register").session(http).header("X-CSRF-TOKEN", csrf)
+                            .contentType("application/json").content(json.writeValueAsString(invalid)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").isString());
+        }
+        verify(users, never()).save(any());
+    }
+
+    @Test
+    void passwordChangeRevokesThePreviousSessionOfTheSameAccount() throws Exception {
+        var first = login(OWNER);
+        var old = login(OWNER);
+        when(users.findByEmailForUpdate(OWNER)).thenReturn(Optional.of(owner));
+        String payload = json.writeValueAsString(Map.of("currentPassword", "test-password", "newPassword", "a-new-test-password"));
+        String body = mvc.perform(post("/api/auth/password").session(first.http()).header(AccountSession.HEADER, first.key())
+                        .header("X-CSRF-TOKEN", csrf(first.http())).contentType("application/json").content(payload))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String key = json.readTree(body).get("sessionKey").asText();
+        assertThat(key).isNotEqualTo(first.key());
+        assertThat(passwords.matches("a-new-test-password", owner.getPassword())).isTrue();
+        mvc.perform(get("/api/auth/me").session(old.http())).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/tags").session(old.http()).header(AccountSession.HEADER, old.key())).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/tags").session(first.http()).header(AccountSession.HEADER, key)).andExpect(status().isOk());
     }
 
     @Test

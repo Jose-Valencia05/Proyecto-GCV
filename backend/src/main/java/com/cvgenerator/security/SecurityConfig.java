@@ -23,6 +23,7 @@ import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.UrlPathHelper;
@@ -44,7 +45,12 @@ public class SecurityConfig {
         http.securityContext(security -> security.securityContextRepository(contexts))
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens))
                 .requestCache(AbstractHttpConfigurer::disable)
-                .exceptionHandling(errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                        .accessDeniedHandler((request, response, denied) -> {
+                            if (denied instanceof CsrfException) response.setHeader("X-CSRF-Invalid", "1");
+                            response.setStatus(HttpStatus.FORBIDDEN.value());
+                        }))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(AUTH_ENTRY_POINTS.toArray(String[]::new)).permitAll()
                         .requestMatchers("/uploads/**").denyAll()
@@ -100,7 +106,7 @@ public class SecurityConfig {
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
                 throws ServletException, IOException {
             String key = sessions.key(request);
-            if (key == null || !key.equals(request.getHeader(AccountSession.HEADER))) {
+            if (key == null || !key.equals(request.getHeader(AccountSession.HEADER)) || sessions.currentAccount(request).isEmpty()) {
                 response.setStatus(HttpStatus.UNAUTHORIZED.value());
                 return;
             }

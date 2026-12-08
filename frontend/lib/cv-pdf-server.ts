@@ -10,7 +10,7 @@ const assetsDirectory = path.join(process.cwd(), "public", "cv");
 const fontNames = ["playfair-display.woff2", "source-sans-3.woff2", "source-sans-3-italic.woff2"];
 let printBrowser: Promise<Browser> | undefined;
 
-function safeDocument(html: string) {
+export function sanitizeCvPdfHtml(html: string) {
     return sanitizeHtml(html, {
         allowedTags: ["div", "span", "img", "svg", "path", ...cvTextTags],
         allowedAttributes: {
@@ -84,7 +84,7 @@ export function resetPrintBrowser() {
 }
 
 export async function renderCvPdf(html: string, layout: CvPrintLayout, signal: AbortSignal) {
-    const content = safeDocument(html);
+    const content = sanitizeCvPdfHtml(html);
     if (!/^<div class="cv-document cv-(?:original cv-template-wrapper|harvard|faang)">/.test(content)) {
         throw new Error("Falta el contenido de la plantilla");
     }

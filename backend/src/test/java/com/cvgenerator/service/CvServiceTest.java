@@ -120,6 +120,26 @@ class CvServiceTest {
     }
 
     @Test
+    void rejectsFutureStartsAndInvalidCertificationMonths() {
+        givenLockedAccount();
+        when(draftRepository.findByUserId(ACCOUNT_ID)).thenReturn(Optional.empty());
+        CvDTO.Experience experience = new CvDTO.Experience();
+        experience.setStartYear(Integer.toString(java.time.Year.now().getValue() + 1));
+        experience.setCurrent(true);
+        CvDTO cv = new CvDTO();
+        cv.setExperience(List.of(experience));
+        assertThatIllegalArgumentException().isThrownBy(() -> service.saveMyCv(EMAIL, cv))
+                .withMessage("La fecha debe ser de este mes o anterior.");
+        CvDTO.Certification certification = new CvDTO.Certification();
+        certification.setDate("texto no es fecha");
+        cv.setExperience(List.of());
+        cv.setCertifications(List.of(certification));
+        assertThatIllegalArgumentException().isThrownBy(() -> service.saveMyCv(EMAIL, cv))
+                .withMessage("Elige un mes y un año válidos para la certificación.");
+        verifyNoInteractions(employmentRepository, certificationRepository);
+    }
+
+    @Test
     void exposesBooleanFieldsUnderTheNamesUsedByTheEditor() throws Exception {
         CvDTO.Experience experience = objectMapper.readValue("{\"isCurrent\":true}", CvDTO.Experience.class);
         SummaryDTO summary = objectMapper.readValue("{\"active\":true}", SummaryDTO.class);

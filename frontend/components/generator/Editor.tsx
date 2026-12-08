@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useCvStore, type CvStore } from "../../store/useCvStore";
 import { useAuthStore } from "../../store/useAuthStore";
@@ -9,7 +9,8 @@ import TagSelector from "./TagSelector";
 import { RichTextEditor } from "./RichTextEditor";
 import { PeriodFields } from "./PeriodFields";
 import { SkillGroupsEditor } from "./SkillGroupsEditor";
-import { LANGUAGE_LEVELS, STUDY_STATUSES, formatPeriod, sortExperiences, sortLanguages } from "@/lib/cv-fields";
+import { LANGUAGE_LEVELS, STUDY_STATUSES, currentCvMonth, formatPeriod, sortExperiences, sortLanguages } from "@/lib/cv-fields";
+import { hasCvRichText } from "@/lib/cv-rich-text";
 import {
   Select,
   SelectContent,
@@ -48,9 +49,18 @@ export default function Editor() {
     const [summaryPending, setSummaryPending] = useState(false);
 
     const sessionKey = useAuthStore((state) => state.sessionKey);
-    const saveSummary = useCvStore((state) => state.saveSummary);
+    const summaryDirty = useCvStore((state) => state.summaryDirty);
+    const summarySaving = useCvStore((state) => state.summarySaving);
+    const summaryError = useCvStore((state) => state.summaryError);
+    const savePendingSummaries = useCvStore((state) => state.savePendingSummaries);
     const deleteSummary = useCvStore((state) => state.deleteSummaryApi);
     const { toast } = useToast();
+
+    useEffect(() => {
+        if (!sessionKey || summaryDirty.size === 0) return;
+        const timer = window.setTimeout(() => void savePendingSummaries(sessionKey), 1500);
+        return () => window.clearTimeout(timer);
+    }, [summaryDirty, sessionKey, savePendingSummaries]);
 
     const persistSummary = async (action: (sessionKey: string) => Promise<boolean>, successMessage: string) => {
         if (!sessionKey || summaryPending) return;
@@ -98,8 +108,8 @@ export default function Editor() {
                         {openSection === "Perfil" && (
                             <div className="p-4 space-y-4">
                                 <div className="space-y-2">
-                                    <label className="block text-xs font-label uppercase text-on-surface-variant">Nombre Completo</label>
-                                    <input
+                                    <label htmlFor="cv-profile-name" className="block text-xs font-label uppercase text-on-surface-variant">Nombre Completo</label>
+                                    <input id="cv-profile-name"
                                         type="text"
                                         value={data.header.name}
                                         onChange={(e) => updateHeader("name", e.target.value)}
@@ -107,8 +117,8 @@ export default function Editor() {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="block text-xs font-label uppercase text-on-surface-variant">Título Profesional</label>
-                                    <input
+                                    <label htmlFor="cv-profile-title" className="block text-xs font-label uppercase text-on-surface-variant">Título Profesional</label>
+                                    <input id="cv-profile-title"
                                         type="text"
                                         value={data.header.title}
                                         onChange={(e) => updateHeader("title", e.target.value)}
@@ -117,8 +127,8 @@ export default function Editor() {
                                 </div>
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-2">
-                                        <label className="block text-xs font-label uppercase text-on-surface-variant">Email</label>
-                                        <input
+                                        <label htmlFor="cv-profile-email" className="block text-xs font-label uppercase text-on-surface-variant">Email</label>
+                                        <input id="cv-profile-email"
                                             type="email"
                                             value={data.header.email}
                                             onChange={(e) => updateHeader("email", e.target.value)}
@@ -126,8 +136,8 @@ export default function Editor() {
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="block text-xs font-label uppercase text-on-surface-variant">Teléfono</label>
-                                        <input
+                                        <label htmlFor="cv-profile-phone" className="block text-xs font-label uppercase text-on-surface-variant">Teléfono</label>
+                                        <input id="cv-profile-phone"
                                             type="text"
                                             value={data.header.phone}
                                             onChange={(e) => updateHeader("phone", e.target.value)}
@@ -135,8 +145,8 @@ export default function Editor() {
                                         />
                                     </div>
                                     <div className="space-y-2">
-                                        <label className="block text-xs font-label uppercase text-on-surface-variant">LinkedIn</label>
-                                        <input
+                                        <label htmlFor="cv-profile-linkedin" className="block text-xs font-label uppercase text-on-surface-variant">LinkedIn</label>
+                                        <input id="cv-profile-linkedin"
                                             type="text"
                                             aria-label="URL de LinkedIn"
                                             inputMode="url"
@@ -153,8 +163,8 @@ export default function Editor() {
                                             className="w-full rounded-md border-none bg-surface-container-highest px-3 py-2 text-sm normal-case text-on-surface focus:ring-1 focus:ring-primary" />
                                     </label>
                                     <div className="space-y-2">
-                                        <label className="block text-xs font-label uppercase text-on-surface-variant">Ubicación</label>
-                                        <input
+                                        <label htmlFor="cv-profile-location" className="block text-xs font-label uppercase text-on-surface-variant">Ubicación</label>
+                                        <input id="cv-profile-location"
                                             type="text"
                                             value={data.header.location}
                                             onChange={(e) => updateHeader("location", e.target.value)}
@@ -178,19 +188,19 @@ export default function Editor() {
                         </button>
                         {openSection === "Resumen" && (
                             <div className="p-4 space-y-6">
-                                {summaries.map((sum) => (
-                                    <div key={sum.id} className={`p-4 rounded-md space-y-4 relative group border-l-4 ${sum.isActive ? 'bg-surface-container-high border-primary' : 'bg-surface-container border-outline'}`}>
+                                {summaries.map((sum, index) => (
+                                    <div key={sum.editorKey ?? sum.id} className={`p-4 rounded-md space-y-4 relative group border-l-4 ${sum.isActive ? 'bg-surface-container-high border-primary' : 'bg-surface-container border-outline'}`}>
                                         <div className="flex justify-between items-center">
                                             <div className="flex items-center gap-2">
-                                                <span className="text-xs font-label text-on-surface-variant uppercase">Versión {sum.id > 0 ? sum.id : 'Nueva'}</span>
+                                                <span className="text-xs font-label text-on-surface-variant uppercase">Versión {index + 1}</span>
                                                 {sum.isActive && <span className="text-[10px] bg-primary text-on-primary px-2 py-0.5 rounded-full font-bold uppercase">Activo</span>}
                                             </div>
                                             <div className="flex gap-2">
                                                 {!sum.isActive && (
                                                     <button
                                                         type="button"
-                                                        disabled={summaryPending}
-                                                        onClick={() => persistSummary((sessionKey) => saveSummary(sessionKey, { ...sum, isActive: true }), "Resumen activado")}
+                                                        disabled={summaryPending || summarySaving || !hasCvRichText(sum.content)}
+                                                        onClick={() => updateSummary(sum.id, { isActive: true })}
                                                         className="text-xs text-primary hover:underline font-bold disabled:opacity-50"
                                                     >
                                                         Activar
@@ -198,9 +208,13 @@ export default function Editor() {
                                                 )}
                                                 <button
                                                     type="button"
-                                                    disabled={summaryPending}
-                                                    aria-label="Eliminar resumen"
-                                                    onClick={() => sum.id < 0 ? removeSummary(sum.id) : persistSummary((sessionKey) => deleteSummary(sessionKey, sum.id), "Resumen eliminado")}
+                                                    disabled={summaryPending || summarySaving}
+                                                    aria-label={`Eliminar resumen, versión ${index + 1}`}
+                                                    onClick={() => {
+                                                        if (!window.confirm(`¿Eliminar la versión ${index + 1} del resumen?`)) return;
+                                                        if (sum.id < 0) removeSummary(sum.id);
+                                                        else void persistSummary((sessionKey) => deleteSummary(sessionKey, sum.id), "Resumen eliminado");
+                                                    }}
                                                     className="text-on-surface-variant hover:text-error transition-colors disabled:opacity-50"
                                                 >
                                                     <Trash2 size={16} aria-hidden="true" />
@@ -220,16 +234,19 @@ export default function Editor() {
                                                 })}
                                             />
                                         </div>
-                                        <button
-                                            type="button"
-                                            disabled={summaryPending}
-                                            onClick={() => persistSummary((sessionKey) => saveSummary(sessionKey, sum), "Resumen guardado")}
-                                            className="text-xs font-bold text-primary hover:underline disabled:opacity-50"
-                                        >
-                                            Guardar resumen
-                                        </button>
+                                        <p role="status" className="text-xs text-on-surface-variant">
+                                            {!hasCvRichText(sum.content) ? "Escribe un resumen para guardarlo."
+                                                : summaryDirty.has(sum.id) ? (summarySaving ? "Guardando…" : "Cambios pendientes") : "Guardado"}
+                                        </p>
                                     </div>
                                 ))}
+                                {summaryError && (
+                                    <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-error">
+                                        {summaryError}
+                                        <button type="button" className="underline" disabled={summarySaving}
+                                            onClick={() => { if (sessionKey) void savePendingSummaries(sessionKey); }}>Reintentar</button>
+                                    </div>
+                                )}
                                 <button onClick={() => addSummary({ id: -Date.now(), content: "", isActive: summaries.length === 0, tags: [] })} className="w-full py-2 bg-surface-container-highest hover:bg-primary hover:text-on-primary transition-colors text-sm font-bold rounded-md flex items-center justify-center gap-2">
                                     <Plus size={16} aria-hidden="true" />
                                     Agregar Resumen
@@ -432,8 +449,9 @@ export default function Editor() {
                                         </div>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-2">
-                                                <label className="block text-xs font-label uppercase text-on-surface-variant">Emisor</label>
+                                                <label htmlFor={`certification-issuer-${cert.id}`} className="block text-xs font-label uppercase text-on-surface-variant">Emisor</label>
                                                 <input
+                                                    id={`certification-issuer-${cert.id}`}
                                                     type="text"
                                                     value={cert.issuer}
                                                     onChange={(e) => updateCertification(cert.id, { issuer: e.target.value })}
@@ -441,13 +459,21 @@ export default function Editor() {
                                                 />
                                             </div>
                                             <div className="space-y-2">
-                                                <label className="block text-xs font-label uppercase text-on-surface-variant">Fecha</label>
+                                                <label htmlFor={`certification-date-${cert.id}`} className="block text-xs font-label uppercase text-on-surface-variant">Mes y año</label>
                                                 <input
-                                                    type="text"
-                                                    value={cert.date}
-                                                    onChange={(e) => updateCertification(cert.id, { date: e.target.value })}
+                                                    id={`certification-date-${cert.id}`}
+                                                    type="month"
+                                                    max={currentCvMonth()}
+                                                    value={/^\d{4}-\d{2}$/.test(cert.date) ? cert.date : ""}
+                                                    onChange={(event) => {
+                                                        if (event.target.validity.valid) updateCertification(cert.id, { date: event.target.value });
+                                                        else event.target.reportValidity();
+                                                    }}
                                                     className="w-full bg-surface-container-highest border-none rounded-md px-3 py-2 text-sm text-on-surface focus:ring-1 focus:ring-primary"
                                                 />
+                                                {cert.date && !/^\d{4}-\d{2}$/.test(cert.date) && (
+                                                    <p className="text-xs text-on-surface-variant">Fecha guardada {cert.date}</p>
+                                                )}
                                             </div>
                                         </div>
                                         <label className="flex items-center gap-2 text-sm text-on-surface">
@@ -500,7 +526,7 @@ export default function Editor() {
                                                     if (selected) updateLanguage(lang.id, { level, percentage: selected.percentage });
                                                 }}>
                                                     <SelectTrigger aria-label="Nivel de idioma" className="border-none bg-surface-container-highest">
-                                                        <SelectValue placeholder="Selecciona un nivel" />
+                                                        <SelectValue placeholder="Nivel">{lang.level || undefined}</SelectValue>
                                                     </SelectTrigger>
                                                     <SelectContent>
                                                         {LANGUAGE_LEVELS.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}

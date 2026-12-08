@@ -1,7 +1,7 @@
 "use client";
 
 import { CVData, SummaryItem } from "../../../store/useCvStore";
-import { formatEducationDetails, formatLanguageLevel, languagePercentage, visibleSkillGroups } from "@/lib/cv-fields";
+import { formatCertificationDate, formatEducationDetails, formatLanguageLevel, languagePercentage, visibleSkillGroups } from "@/lib/cv-fields";
 import { ContactLinks } from "../ContactLinks";
 import { CvRichText } from "../CvRichText";
 
@@ -114,7 +114,7 @@ export default function OriginalTemplate({ data, activeSummary, photoSrc }: Prop
                             <div className="section-title">Reconocimientos y Certificados</div>
                             <div className="awards-list">
                                 {data.certifications.map((cert) => (
-                                    <div className="award-item" key={cert.id}>{[cert.title, cert.issuer].filter(Boolean).join(" — ")}{cert.date && ` (${cert.date})`}</div>
+                                    <div className="award-item" key={cert.id}>{[cert.title, cert.issuer].filter(Boolean).join(" — ")}{cert.date && ` (${formatCertificationDate(cert.date)})`}</div>
                                 ))}
                             </div>
                         </div>

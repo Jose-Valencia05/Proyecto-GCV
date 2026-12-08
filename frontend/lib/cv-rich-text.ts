@@ -15,3 +15,8 @@ export function sanitizeCvRichText(html: string) {
         parseStyleAttributes: false,
     });
 }
+
+export function hasCvRichText(html: string) {
+    const text = sanitizeHtml(html, { allowedTags: [], allowedAttributes: {} });
+    return /\S/.test(text.replace(/&nbsp;|[\u200b-\u200d\u2060\ufeff]/g, ""));
+}

@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface SummaryRepository extends JpaRepository<Summary, Long> {
-    List<Summary> findByUserId(Long userId);
+    List<Summary> findByUserIdOrderByIdAsc(Long userId);
     List<Summary> findByUserIdAndIsActiveTrue(Long userId);
     Optional<Summary> findByIdAndUserId(Long id, Long userId);
 }

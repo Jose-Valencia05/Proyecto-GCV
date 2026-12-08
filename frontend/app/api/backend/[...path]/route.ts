@@ -1,6 +1,7 @@
 import { isIP } from "node:net";
 import { backendRequestHeaders, backendUrl, sessionCookie } from "@/lib/backend-server";
 import { RequestRateLimit, tooManyRequests } from "@/lib/request-rate-limit";
+import { acceptsCvRichText, sanitizedCvInput } from "@/lib/cv-api-input";
 
 export const runtime = "nodejs";
 
@@ -11,8 +12,10 @@ const registrationWindowMs = 10 * 60 * 1000;
 const registrationsByIp = new RequestRateLimit<string>(5, registrationWindowMs);
 const registrationsTotal = new RequestRateLimit<string>(30, registrationWindowMs);
 const registrationService = "registration";
+const loginsByIp = new RequestRateLimit<string>(12, registrationWindowMs);
+const loginsTotal = new RequestRateLimit<string>(120, registrationWindowMs);
 
-function limitRegistration(request: Request) {
+function limitAuthentication(request: Request, register: boolean) {
     // The pilot publishes Next.js on loopback and Serve/Funnel replaces this header.
     const forwarded = process.env.CV_TRUST_TAILSCALE_PROXY === "true"
         ? request.headers.get("x-forwarded-for") ?? ""
@@ -20,12 +23,16 @@ function limitRegistration(request: Request) {
     const source = isIP(forwarded) ? forwarded : "unknown";
 
     const now = performance.now();
-    const wait = Math.max(registrationsByIp.retryAfter(source, now), registrationsTotal.retryAfter(registrationService, now));
+    const byIp = register ? registrationsByIp : loginsByIp;
+    const total = register ? registrationsTotal : loginsTotal;
+    const group = register ? registrationService : "login";
+    const wait = Math.max(byIp.retryAfter(source, now), total.retryAfter(group, now));
     if (wait > 0) {
-        return tooManyRequests("Hay demasiados intentos de registro. Inténtalo más tarde.", wait);
+        return tooManyRequests(register ? "Hay demasiados intentos de registro. Inténtalo más tarde."
+            : "Hay demasiados intentos de inicio de sesión. Inténtalo más tarde.", wait);
     }
-    registrationsByIp.record(source, now);
-    registrationsTotal.record(registrationService, now);
+    byIp.record(source, now);
+    total.record(group, now);
 }
 
 async function forward(request: Request, context: { params: Promise<{ path: string[] }> }) {
@@ -37,8 +44,9 @@ async function forward(request: Request, context: { params: Promise<{ path: stri
     const oauth = request.method === "GET" && oauthPath.test(pathname);
     if (!oauth && (path[0] !== "api" || !apiGroups.has(path[1]))) return new Response(null, { status: 404 });
 
-    if (request.method === "POST" && pathname === "/api/auth/register") {
-        const limited = limitRegistration(request);
+    if (request.method === "POST" && (pathname === "/api/auth/register" || pathname === "/api/auth/login"
+        || pathname === "/api/auth/password")) {
+        const limited = limitAuthentication(request, pathname === "/api/auth/register");
         if (limited) return limited;
     }
 
@@ -50,7 +58,12 @@ async function forward(request: Request, context: { params: Promise<{ path: stri
             redirect: "manual",
             signal: AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]),
         };
-        if (request.body) {
+        if (acceptsCvRichText(pathname, request.method)) {
+            const body = await sanitizedCvInput(request, pathname);
+            if (body instanceof Response) return body;
+            init.body = body;
+            (init.headers as Headers).set("content-type", "application/json");
+        } else if (request.body) {
             init.body = request.body;
             init.duplex = "half";
         }
@@ -58,6 +71,7 @@ async function forward(request: Request, context: { params: Promise<{ path: stri
         const headers = new Headers({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
         const type = upstream.headers.get("content-type");
         if (type) headers.set("content-type", type);
+        if (upstream.headers.get("x-csrf-invalid") === "1") headers.set("x-csrf-invalid", "1");
         const location = upstream.headers.get("location");
         if (oauth && location) {
             const endpoint = new URL(backendUrl("/"));

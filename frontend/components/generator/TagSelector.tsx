@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { useCvStore } from "../../store/useCvStore";
 
@@ -13,14 +13,32 @@ interface TagSelectorProps {
 export default function TagSelector({ selectedTags, onChange, label = "Seleccionar etiquetas…" }: TagSelectorProps) {
     const [isOpen, setIsOpen] = useState(false);
     const optionsId = useId();
+    const container = useRef<HTMLDivElement>(null);
+    const trigger = useRef<HTMLButtonElement>(null);
     const availableTags = useCvStore((state) => state.tags);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const closeOutside = (event: PointerEvent) => {
+            if (event.target instanceof Node && !container.current?.contains(event.target)) setIsOpen(false);
+        };
+        document.addEventListener("pointerdown", closeOutside);
+        return () => document.removeEventListener("pointerdown", closeOutside);
+    }, [isOpen]);
 
     const toggleTag = (tagName: string) => onChange(selectedTags.includes(tagName)
         ? selectedTags.filter((tag) => tag !== tagName)
         : [...selectedTags, tagName]);
 
     return (
-        <div>
+        <div ref={container} onKeyDown={(event) => {
+            if (isOpen && event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                setIsOpen(false);
+                trigger.current?.focus();
+            }
+        }}>
             <div className="flex min-h-10 items-center gap-2 rounded-md bg-surface-container-highest px-3 py-1.5 focus-within:ring-1 focus-within:ring-primary">
                 <div className="flex min-w-0 flex-wrap gap-1.5">
                 {selectedTags.map(tagName => {
@@ -36,7 +54,7 @@ export default function TagSelector({ selectedTags, onChange, label = "Seleccion
                     );
                 })}
                 </div>
-                <button type="button" aria-label={label} aria-expanded={isOpen} aria-controls={isOpen ? optionsId : undefined}
+                <button ref={trigger} type="button" aria-label={label} aria-expanded={isOpen} aria-controls={isOpen ? optionsId : undefined}
                     onClick={() => setIsOpen(!isOpen)}
                     className="ml-auto flex min-w-5 flex-1 items-center justify-between gap-2 self-stretch text-sm text-on-surface-variant hover:text-on-surface">
                     {selectedTags.length === 0 && <span>{label}</span>}

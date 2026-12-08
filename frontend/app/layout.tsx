@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import localFont from "next/font/local";
 import "./globals.css";
 
@@ -29,11 +30,12 @@ export const metadata: Metadata = {
   description: "Crea un perfil profesional y adapta tu currículum para cada vacante.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  await connection();
   return (
     <html
       lang="es-MX"

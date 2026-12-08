@@ -11,7 +11,13 @@ import com.cvgenerator.service.dto.TagDTO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
+import javax.swing.text.html.HTMLEditorKit;
+import javax.swing.text.html.parser.ParserDelegator;
+import java.io.IOException;
+import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +35,7 @@ public class SummaryService {
     @Transactional(readOnly = true)
     public List<SummaryDTO> getMySummaries(String email) {
         return userRepository.findByEmail(email)
-                .map(user -> summaryRepository.findByUserId(user.getId()).stream().map(this::toDto).toList())
+                .map(user -> summaryRepository.findByUserIdOrderByIdAsc(user.getId()).stream().map(this::toDto).toList())
                 .orElseGet(List::of);
     }
 
@@ -38,6 +44,7 @@ public class SummaryService {
         User user = lockAccount(email);
         Summary summary = new Summary();
         summary.setUser(user);
+        if (dto.getContent() == null) throw new IllegalArgumentException("Escribe un resumen antes de guardarlo.");
         applyChanges(summary, dto);
         return toDto(summaryRepository.save(summary));
     }
@@ -59,6 +66,7 @@ public class SummaryService {
     private void applyChanges(Summary summary, SummaryDTO dto) {
         Long ownerId = summary.getUser().getId();
         if (dto.getContent() != null) {
+            validateContent(dto.getContent());
             summary.setContent(dto.getContent());
         }
         if (dto.getTags() != null) {
@@ -103,7 +111,26 @@ public class SummaryService {
 
     private Summary findSummary(Long id, User user) {
         return summaryRepository.findByIdAndUserId(id, user.getId())
-                .orElseThrow(() -> new IllegalArgumentException("No se encontró el resumen"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontró el resumen."));
+    }
+
+    private static void validateContent(String html) {
+        if (html.length() > 60_000) throw new IllegalArgumentException("El resumen es demasiado largo.");
+        StringBuilder text = new StringBuilder();
+        try {
+            new ParserDelegator().parse(new StringReader(html), new HTMLEditorKit.ParserCallback() {
+                @Override
+                public void handleText(char[] value, int position) {
+                    text.append(value);
+                }
+            }, true);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("No se pudo leer el resumen.");
+        }
+        if (text.codePoints().noneMatch(ch -> !Character.isWhitespace(ch) && !Character.isSpaceChar(ch)
+                && Character.getType(ch) != Character.FORMAT)) {
+            throw new IllegalArgumentException("Escribe un resumen antes de guardarlo.");
+        }
     }
 
     private SummaryDTO toDto(Summary summary) {

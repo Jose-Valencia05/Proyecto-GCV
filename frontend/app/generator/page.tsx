@@ -48,7 +48,7 @@ export default function GeneratorPage() {
         if (!authChecked) return;
         
         if (!sessionKey) {
-            router.push("/");
+            router.replace("/auth?next=%2Fgenerator");
             return;
         }
 

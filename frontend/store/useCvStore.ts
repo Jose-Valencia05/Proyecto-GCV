@@ -4,6 +4,7 @@ import { backendFetch } from "@/lib/session-http";
 import { readApiJson } from "@/lib/api-response";
 import type { CvPeriod } from "@/lib/cv-fields";
 import { reconcileCvItemIds } from "@/lib/cv-persistence";
+import { hasCvRichText } from "@/lib/cv-rich-text";
 import { useAuthStore } from "./useAuthStore";
 
 export interface ExperienceItem {
@@ -53,6 +54,7 @@ export interface TagItem {
 
 export interface SummaryItem {
     id: number;
+    editorKey?: number;
     content: string;
     isActive: boolean;
     tags: TagItem[];
@@ -101,6 +103,9 @@ export interface CvStore {
     updateTemplateType: (templateType: 'ORIGINAL' | 'HARVARD' | 'FAANG') => void;
     updateHeader: (field: keyof CVData['header'], value: string | boolean) => void;
     summaries: SummaryItem[];
+    summaryDirty: ReadonlySet<number>;
+    summarySaving: boolean;
+    summaryError?: string;
     addSummary: (summary: SummaryItem) => void;
     updateSummary: (id: number, updatedItem: Partial<SummaryItem>) => void;
     removeSummary: (id: number) => void;
@@ -123,7 +128,7 @@ export interface CvStore {
 
     fetchWorkspace: (sessionKey: string) => Promise<boolean>;
     saveMyCV: (sessionKey: string) => Promise<boolean>;
-    saveSummary: (sessionKey: string, summary: SummaryItem) => Promise<boolean>;
+    savePendingSummaries: (sessionKey: string) => Promise<void>;
     deleteSummaryApi: (sessionKey: string, id: number) => Promise<boolean>;
     tags: TagItem[];
     createTag: (sessionKey: string, tag: Partial<TagItem>) => Promise<boolean>;
@@ -146,6 +151,11 @@ function createEmptyCv(): CVData {
 
 let lastSavedData: CVData | undefined;
 let saveQueue: Promise<boolean> = Promise.resolve(true);
+let summarySaveQueue: Promise<void> = Promise.resolve();
+
+export function hasPendingCvChanges(state: CvStore) {
+    return state.data !== lastSavedData;
+}
 
 export const useCvStore = create<CvStore>()(
     persist(
@@ -161,13 +171,19 @@ export const useCvStore = create<CvStore>()(
                 data: { ...state.data, header: { ...state.data.header, [field]: value } }
             })),
             summaries: [],
+            summaryDirty: new Set(),
+            summarySaving: false,
             addSummary: (item) => set((state) => ({ summaries: [...state.summaries, item] })),
             updateSummary: (id, updatedItem) => set((state) => ({
-                summaries: state.summaries.map(s => s.id === id ? { ...s, ...updatedItem } : s)
+                summaries: state.summaries.map((item) => item.id === id ? { ...item, ...updatedItem }
+                    : updatedItem.isActive && item.isActive ? { ...item, isActive: false } : item),
+                summaryDirty: new Set([...state.summaryDirty, id]),
             })),
-            removeSummary: (id) => set((state) => ({
-                summaries: state.summaries.filter(s => s.id !== id)
-            })),
+            removeSummary: (id) => set((state) => {
+                const dirty = new Set(state.summaryDirty);
+                dirty.delete(id);
+                return { summaries: state.summaries.filter((item) => item.id !== id), summaryDirty: dirty };
+            }),
             updateSkillGroups: (skillGroups) => set((state) => ({
                 data: { ...state.data, skillGroups }
             })),
@@ -269,6 +285,8 @@ export const useCvStore = create<CvStore>()(
                         ownerId: session.user.id,
                         tags,
                         summaries: [...summaries, ...localSummaries],
+                        summaryDirty: new Set(localSummaries.map((summary) => summary.id)),
+                        summaryError: undefined,
                         isHydrating: false,
                     });
                     return true;
@@ -312,40 +330,54 @@ export const useCvStore = create<CvStore>()(
                 });
                 return saveQueue;
             },
-            saveSummary: async (sessionKey: string, summary: SummaryItem) => {
-                const submitted = get().summaries.find((item) => item.id === summary.id);
-                const method = summary.id < 0 ? "POST" : "PUT";
-                const url = summary.id < 0 ? "/api/summaries" : `/api/summaries/${summary.id}`;
-                try {
-                    const res = await backendFetch(url, {
-                        method,
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(summary)
-                    }, sessionKey);
-                    if (res.status === 401) useAuthStore.getState().forgetSession(sessionKey);
-                    if (res.ok) {
-                        const saved = await readApiJson<SummaryItem>(res, "No se pudo leer el resumen guardado.");
-                        if (useAuthStore.getState().sessionKey !== sessionKey) return false;
-                        set((state) => ({ summaries: state.summaries.map((item) => {
-                            if (item.id === summary.id) {
-                                return item === submitted ? saved : { ...item, id: saved.id, isActive: saved.isActive };
-                            }
-                            return saved.isActive && item.isActive ? { ...item, isActive: false } : item;
-                        }) }));
-                        return true;
+            savePendingSummaries: (sessionKey) => {
+                summarySaveQueue = summarySaveQueue.then(async () => {
+                    if (useAuthStore.getState().sessionKey !== sessionKey) return;
+                    const pending = Array.from(get().summaryDirty);
+                    if (!pending.some((id) => get().summaries.some((summary) => summary.id === id && hasCvRichText(summary.content)))) return;
+                    set({ summarySaving: true, summaryError: undefined });
+                    try {
+                        for (const id of pending) {
+                            if (useAuthStore.getState().sessionKey !== sessionKey) return;
+                            const submitted = get().summaries.find((item) => item.id === id);
+                            if (!submitted || !hasCvRichText(submitted.content)) continue;
+                            const res = await backendFetch(id < 0 ? "/api/summaries" : `/api/summaries/${id}`, {
+                                method: id < 0 ? "POST" : "PUT",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ content: submitted.content, isActive: submitted.isActive, tags: submitted.tags }),
+                            }, sessionKey);
+                            if (res.status === 401) useAuthStore.getState().forgetSession(sessionKey);
+                            const saved = await readApiJson<SummaryItem>(res, "No se pudo guardar el resumen.");
+                            if (useAuthStore.getState().sessionKey !== sessionKey) return;
+                            set((state) => {
+                                const dirty = new Set(state.summaryDirty);
+                                dirty.delete(id);
+                                const summaries = state.summaries.map((item) => {
+                                    if (item.id !== id) return item;
+                                    const editorKey = item.editorKey ?? item.id;
+                                    if (item === submitted) return { ...saved, editorKey };
+                                    dirty.add(saved.id);
+                                    return { ...item, id: saved.id, editorKey };
+                                });
+                                return { summaries, summaryDirty: dirty };
+                            });
+                        }
+                    } catch (error) {
+                        if (useAuthStore.getState().sessionKey === sessionKey) {
+                            set({ summaryError: error instanceof Error ? error.message : "No se pudo guardar el resumen." });
+                        }
+                    } finally {
+                        set({ summarySaving: false });
                     }
-                    return false;
-                } catch (error) {
-                    console.error("Failed to save summary", error);
-                    return false;
-                }
+                });
+                return summarySaveQueue;
             },
             deleteSummaryApi: async (sessionKey: string, id: number) => {
                 try {
                     const res = await backendFetch(`/api/summaries/${id}`, { method: "DELETE" }, sessionKey);
                     if (res.status === 401) useAuthStore.getState().forgetSession(sessionKey);
                     if (res.ok && useAuthStore.getState().sessionKey === sessionKey) {
-                        set((state) => ({ summaries: state.summaries.filter(s => s.id !== id) }));
+                        get().removeSummary(id);
                         return true;
                     }
                     return false;
@@ -363,16 +395,13 @@ export const useCvStore = create<CvStore>()(
                         body: JSON.stringify(tag)
                     }, sessionKey);
                     if (res.status === 401) useAuthStore.getState().forgetSession(sessionKey);
-                    if (res.ok) {
-                        const saved = await readApiJson<TagItem>(res, "No se pudo leer la etiqueta creada.");
-                        if (useAuthStore.getState().sessionKey !== sessionKey) return false;
-                        set((state) => ({ tags: [...state.tags, saved] }));
-                        return true;
-                    }
-                    return false;
+                    const saved = await readApiJson<TagItem>(res, "No se pudo crear la etiqueta.");
+                    if (useAuthStore.getState().sessionKey !== sessionKey) return false;
+                    set((state) => ({ tags: [...state.tags, saved] }));
+                    return true;
                 } catch (error) {
-                    console.error("Failed to create tag", error);
-                    return false;
+                    if (error instanceof Error) throw error;
+                    throw new Error("No se pudo crear la etiqueta.");
                 }
             },
             deleteTagApi: async (sessionKey: string, id: number) => {

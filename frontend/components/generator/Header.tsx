@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Camera, Download, LoaderCircle, Save } from "lucide-react";
 import { GcvBrand } from "@/components/GcvBrand";
-import { useCvStore } from "../../store/useCvStore";
+import { hasPendingCvChanges, useCvStore } from "../../store/useCvStore";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useToast } from "@/hooks/use-toast";
 import { exportCv } from "@/lib/export-cv";
@@ -18,7 +18,8 @@ export default function Header({ photosOpen, onTogglePhotos, printLayout, photoL
     photoLoading: boolean;
     photoError?: string;
 }) {
-    const { saveMyCV, isSaving } = useCvStore();
+    const { saveMyCV, isSaving, summarySaving, summaryError, saveError, savePendingSummaries } = useCvStore();
+    const cvPending = useCvStore(hasPendingCvChanges);
     const { sessionKey, user, updateCredits } = useAuthStore();
     const { toast } = useToast();
     
@@ -31,13 +32,13 @@ export default function Header({ photosOpen, onTogglePhotos, printLayout, photoL
             toast({ title: "Error", description: "No has iniciado sesión", variant: "destructive" });
             return;
         }
-        const success = await saveMyCV(sessionKey);
-        if (success) {
+        const [success] = await Promise.all([saveMyCV(sessionKey), savePendingSummaries(sessionKey)]);
+        if (success && !useCvStore.getState().summaryError) {
             toast({ title: "Éxito", description: "Borrador guardado correctamente" });
         } else {
             toast({
                 title: "No se pudo guardar el borrador",
-                description: useCvStore.getState().saveError,
+                description: useCvStore.getState().saveError ?? useCvStore.getState().summaryError,
                 variant: "destructive",
             });
         }
@@ -94,6 +95,10 @@ export default function Header({ photosOpen, onTogglePhotos, printLayout, photoL
             <header className="no-print z-30 flex min-h-[70px] w-full shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border bg-surface px-3 py-2 sm:px-6">
                 <GcvBrand descriptor="Mi currículum" />
                 <div className="flex basis-full items-center gap-1.5 sm:basis-auto sm:gap-2">
+                    <span role="status" className="hidden text-xs text-on-surface-variant sm:inline">
+                        {isSaving || summarySaving ? "Guardando…" : saveError || summaryError ? "Cambios sin guardar"
+                            : cvPending ? "Cambios pendientes" : "Borrador guardado"}
+                    </span>
                     <button type="button" aria-controls="cv-photo-panel" aria-expanded={photosOpen ?? undefined}
                         aria-label={photosOpen === null ? "Alternar panel de fotos" : photosOpen ? "Ocultar panel de fotos" : "Mostrar panel de fotos"}
                         onClick={onTogglePhotos}

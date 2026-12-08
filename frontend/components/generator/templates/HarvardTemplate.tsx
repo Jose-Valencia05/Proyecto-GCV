@@ -1,7 +1,7 @@
 "use client";
 
 import { CVData, SummaryItem } from "../../../store/useCvStore";
-import { formatEducationDetails, formatLanguageLevel, visibleSkillGroups } from "@/lib/cv-fields";
+import { formatCertificationDate, formatEducationDetails, formatLanguageLevel, visibleSkillGroups } from "@/lib/cv-fields";
 import { ContactLinks } from "../ContactLinks";
 import { CvRichText } from "../CvRichText";
 
@@ -97,7 +97,7 @@ export default function HarvardTemplate({ data, activeSummary }: Props) {
                         {data.certifications.map((cert) => (
                             <div key={cert.id} className="cv-resume-entry cv-certification">
                                 <span><strong>{cert.title}</strong> - {cert.issuer}</span>
-                                <span className="cv-certificate-date">{cert.date}</span>
+                                <span className="cv-certificate-date">{formatCertificationDate(cert.date)}</span>
                             </div>
                         ))}
                     </div>

@@ -22,6 +22,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -108,8 +110,14 @@ public class CvService {
             if (!List.of("", "CURRENT", "COMPLETED", "PAUSED").contains(status)) {
                 throw new IllegalArgumentException("Selecciona un estado válido para la formación académica");
             }
-            validatePeriod(entry.getStartMonth(), entry.getStartYear(), entry.getEndMonth(), entry.getEndYear(),
-                    "CURRENT".equals(status) || "PAUSED".equals(status));
+            if (formation.getId() == null || !status.equals(CvDraftMapper.text(formation.getStatus()))
+                    || !CvDraftMapper.text(entry.getStartMonth()).equals(CvDraftMapper.text(formation.getStartMonth()))
+                    || !CvDraftMapper.text(entry.getStartYear()).equals(CvDraftMapper.text(formation.getStartYear()))
+                    || !CvDraftMapper.text(entry.getEndMonth()).equals(CvDraftMapper.text(formation.getEndMonth()))
+                    || !CvDraftMapper.text(entry.getEndYear()).equals(CvDraftMapper.text(formation.getEndYear()))) {
+                validatePeriod(entry.getStartMonth(), entry.getStartYear(), entry.getEndMonth(), entry.getEndYear(),
+                        "CURRENT".equals(status) || "PAUSED".equals(status));
+            }
             formation.setStartMonth(entry.getStartMonth());
             formation.setStartYear(entry.getStartYear());
             formation.setEndMonth(entry.getEndMonth());
@@ -138,7 +146,20 @@ public class CvService {
         certification.setUser(user);
         certification.setTitle(CvDraftMapper.text(entry.getTitle()));
         certification.setIssuer(CvDraftMapper.text(entry.getIssuer()));
-        certification.setDate(CvDraftMapper.text(entry.getDate()));
+        String submittedDate = CvDraftMapper.text(entry.getDate());
+        String date = submittedDate.strip();
+        if (!submittedDate.equals(CvDraftMapper.text(certification.getDate())) && !date.isEmpty()) {
+            try {
+                if (!date.matches("[0-9]{4}-[0-9]{2}")) throw new DateTimeParseException("Invalid month", date, 0);
+                YearMonth certificationMonth = YearMonth.parse(date);
+                if (certificationMonth.getYear() < 1 || certificationMonth.isAfter(currentMonth())) {
+                    throw new IllegalArgumentException("La fecha de certificación debe ser de este mes o anterior.");
+                }
+            } catch (DateTimeParseException e) {
+                throw new IllegalArgumentException("Elige un mes y un año válidos para la certificación.");
+            }
+        }
+        certification.setDate(submittedDate.equals(CvDraftMapper.text(certification.getDate())) ? submittedDate : date);
         if (entry.getIncludeInCv() != null) certification.setIncludeInCv(entry.getIncludeInCv());
         return certificationRepository.save(certification);
     }
@@ -241,6 +262,17 @@ public class CvService {
         if (hasYear && !year.matches("[0-9]{4}")) {
             throw new IllegalArgumentException("Escribe un año de cuatro cifras");
         }
-        return hasMonth && hasYear ? YearMonth.of(Integer.parseInt(year), monthNumber) : null;
+        if (!hasYear) return null;
+        int yearNumber = Integer.parseInt(year);
+        YearMonth now = currentMonth();
+        if (yearNumber < 1 || yearNumber > now.getYear()
+                || (hasMonth && yearNumber == now.getYear() && monthNumber > now.getMonthValue())) {
+            throw new IllegalArgumentException("La fecha debe ser de este mes o anterior.");
+        }
+        return hasMonth ? YearMonth.of(yearNumber, monthNumber) : null;
+    }
+
+    private static YearMonth currentMonth() {
+        return YearMonth.now(ZoneId.of("America/Mexico_City"));
     }
 }

@@ -5,6 +5,16 @@ export const MONTHS = [
     "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
 ];
 
+export function currentCvMonth() {
+    const parts = new Intl.DateTimeFormat("en", { year: "numeric", month: "2-digit", timeZone: "America/Mexico_City" })
+        .formatToParts(new Date());
+    return parts.find(({ type }) => type === "year")?.value + "-" + parts.find(({ type }) => type === "month")?.value;
+}
+
+export function formatCertificationDate(value: string) {
+    const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value);
+    return match ? `${MONTHS[Number(match[2]) - 1]} ${match[1]}` : value;
+}
 export interface CvPeriod {
     startMonth?: string;
     startYear?: string;

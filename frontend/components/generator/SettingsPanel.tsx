@@ -16,6 +16,9 @@ import { useState } from "react";
 import { useCvStore, type CvStore } from "../../store/useCvStore";
 import { useAuthStore } from "../../store/useAuthStore";
 import { useToast } from "@/hooks/use-toast";
+import Link from "next/link";
+import { supportRequest } from "@/lib/support-contact";
+import { ChangePasswordForm } from "./ChangePasswordForm";
 
 export function SettingsPanel() {
   const sessionKey = useAuthStore((state) => state.sessionKey) || "";
@@ -23,6 +26,7 @@ export function SettingsPanel() {
   const logout = useAuthStore((state) => state.logout);
   const data = useCvStore((state: CvStore) => state.data);
   const updateTemplateType = useCvStore((state: CvStore) => state.updateTemplateType);
+  const updateHeader = useCvStore((state: CvStore) => state.updateHeader);
   const tags = useCvStore((state: CvStore) => state.tags);
   const createTag = useCvStore((state: CvStore) => state.createTag);
   const deleteTagApi = useCvStore((state: CvStore) => state.deleteTagApi);
@@ -31,6 +35,8 @@ export function SettingsPanel() {
   const [newTagName, setNewTagName] = useState("");
   const [newTagColor, setNewTagColor] = useState("#3b82f6");
   const [signingOut, setSigningOut] = useState(false);
+  const [tagError, setTagError] = useState("");
+  const [creatingTag, setCreatingTag] = useState(false);
 
   const handleLogout = async () => {
     setSigningOut(true);
@@ -45,17 +51,29 @@ export function SettingsPanel() {
 
   const handleCreateTag = async () => {
     const name = newTagName.trim();
-    if (sessionKey && name) {
+    setTagError("");
+    if (!name) {
+      setTagError("Escribe un nombre para la etiqueta.");
+      return;
+    }
+    if (!sessionKey || creatingTag) return;
+    setCreatingTag(true);
+    try {
       if (!await createTag(sessionKey, { name, colorCode: newTagColor })) {
-        toast({ title: "No se pudo crear la etiqueta", variant: "destructive" });
+        setTagError("No se pudo crear la etiqueta.");
         return;
       }
       setNewTagName("");
       setNewTagColor("#3b82f6");
+    } catch (error) {
+      setTagError(error instanceof Error ? error.message : "No se pudo crear la etiqueta.");
+    } finally {
+      setCreatingTag(false);
     }
   };
 
-  const handleDeleteTag = async (id: number) => {
+  const handleDeleteTag = async (id: number, name: string) => {
+    if (!window.confirm(`¿Eliminar «${name}» y quitarla del contenido asociado?`)) return;
     if (!sessionKey || !await deleteTagApi(sessionKey, id)) {
       toast({ title: "No se pudo eliminar la etiqueta", variant: "destructive" });
     }
@@ -76,10 +94,9 @@ export function SettingsPanel() {
         </DialogHeader>
         <div className="py-4">
           <Tabs defaultValue="account" className="w-full">
-            <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-xl bg-surface-variant p-1 text-on-surface-variant min-[400px]:grid-cols-3 sm:grid-cols-5">
+            <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-xl bg-surface-variant p-1 text-on-surface-variant sm:grid-cols-4">
               <TabsTrigger value="account" className="min-h-10 data-[state=active]:bg-surface data-[state=active]:text-primary">Cuenta</TabsTrigger>
               <TabsTrigger value="format" className="min-h-10 data-[state=active]:bg-surface data-[state=active]:text-primary">Formato</TabsTrigger>
-              <TabsTrigger value="connections" className="min-h-10 data-[state=active]:bg-surface data-[state=active]:text-primary">Conexiones</TabsTrigger>
               <TabsTrigger value="tags" className="min-h-10 data-[state=active]:bg-surface data-[state=active]:text-primary">Etiquetas</TabsTrigger>
               <TabsTrigger value="privacy" className="min-h-10 data-[state=active]:bg-surface data-[state=active]:text-primary">Privacidad</TabsTrigger>
             </TabsList>
@@ -90,11 +107,11 @@ export function SettingsPanel() {
                   Consulta el correo asociado a tu cuenta.
                 </p>
               </div>
-              {/* Account Settings Form Mock */}
               <div className="grid gap-2">
                 <label htmlFor="settings-email" className="text-sm font-medium">Correo electrónico</label>
                 <input id="settings-email" readOnly type="email" value={user?.email || ""} className="min-w-0 rounded-lg border border-input bg-surface-container p-2" />
               </div>
+              {sessionKey && user?.hasPassword && <ChangePasswordForm sessionKey={sessionKey} />}
               <Button type="button" variant="outline" onClick={handleLogout} disabled={signingOut}>
                 Cerrar sesión
               </Button>
@@ -160,24 +177,30 @@ export function SettingsPanel() {
                 </p>
               </div>
 
-              <div className="flex gap-2 items-center">
+              <form className="flex gap-2 items-center" onSubmit={(event) => { event.preventDefault(); void handleCreateTag(); }}>
                 <input
                   type="color"
+                  aria-label="Color de la etiqueta"
                   value={newTagColor}
                   onChange={(e) => setNewTagColor(e.target.value)}
                   className="w-10 h-10 p-1 bg-surface-variant/50 border border-outline/20 rounded-md cursor-pointer"
                 />
                 <input
                   type="text"
+                  aria-label="Nombre de la etiqueta"
+                  aria-invalid={!!tagError}
+                  aria-describedby={tagError ? "tag-creation-error" : undefined}
+                  maxLength={100}
                   placeholder="Nueva Etiqueta"
                   value={newTagName}
-                  onChange={(e) => setNewTagName(e.target.value)}
+                  onChange={(e) => { setNewTagName(e.target.value); setTagError(""); }}
                   className="min-w-0 flex-1 rounded-lg border border-input bg-surface-container p-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                 />
-                <Button onClick={handleCreateTag} className="bg-primary text-on-primary hover:bg-primary/90">
+                <Button type="submit" disabled={creatingTag} className="bg-primary text-on-primary hover:bg-primary/90">
                   Añadir
                 </Button>
-              </div>
+              </form>
+              {tagError && <p id="tag-creation-error" role="alert" className="text-sm text-error">{tagError}</p>}
 
               <div className="space-y-2 mt-4">
                 {tags.map((tag) => (
@@ -186,7 +209,7 @@ export function SettingsPanel() {
                       <div className="w-4 h-4 rounded-full" style={{ backgroundColor: tag.colorCode }}></div>
                       <span className="font-medium text-sm">{tag.name}</span>
                     </div>
-                    <button onClick={() => handleDeleteTag(tag.id)} aria-label={`Eliminar etiqueta ${tag.name}`} className="text-on-surface-variant hover:text-error transition-colors">
+                    <button type="button" onClick={() => handleDeleteTag(tag.id, tag.name)} aria-label={`Eliminar etiqueta ${tag.name}`} className="text-on-surface-variant hover:text-error transition-colors">
                       <Trash2 size={16} aria-hidden="true" />
                     </button>
                   </div>
@@ -196,11 +219,18 @@ export function SettingsPanel() {
                 )}
               </div>
             </TabsContent>
-            <TabsContent value="connections" className="mt-4">
-              Enlaza tu cuenta con LinkedIn o GitHub (Próximamente).
-            </TabsContent>
-            <TabsContent value="privacy" className="mt-4">
-              Gestión de datos y opciones de visibilidad pública.
+            <TabsContent value="privacy" className="mt-4 space-y-4">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={data.header.includePhoto} className="accent-primary"
+                  onChange={(event) => updateHeader("includePhoto", event.target.checked)} />
+                Incluir mi fotografía en el PDF
+              </label>
+              <Link href="/legal/privacy" className="text-sm text-primary underline">Consultar el aviso de privacidad</Link>
+              <p><a className="text-sm text-primary underline"
+                href={supportRequest("GCV · Solicitud de eliminación de cuenta y datos",
+                  "Hola, solicito la eliminación de mi cuenta de GCV y de sus datos.\n\nCorreo asociado a la cuenta: ")}>
+                Solicitar eliminación de cuenta y datos
+              </a></p>
             </TabsContent>
           </Tabs>
         </div>

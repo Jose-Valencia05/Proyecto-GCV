@@ -8,6 +8,7 @@ import { GcvBrand } from "@/components/GcvBrand";
 import { useAuthStore, type AuthSession } from "@/store/useAuthStore";
 import { backendFetch } from "@/lib/session-http";
 import { readApiJson } from "@/lib/api-response";
+import { supportRequest } from "@/lib/support-contact";
 
 const googleLoginEnabled = process.env.NEXT_PUBLIC_GOOGLE_LOGIN_ENABLED === "true";
 const githubLoginEnabled = process.env.NEXT_PUBLIC_GITHUB_LOGIN_ENABLED === "true";
@@ -27,18 +28,27 @@ function AuthForm({ defaultIsLogin, oauthFailed }: { defaultIsLogin: boolean; oa
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [fullName, setFullName] = useState("");
+    const [acceptedPolicies, setAcceptedPolicies] = useState(false);
     const [error, setError] = useState<string | null>(oauthFailed ? "No se pudo completar el acceso con el proveedor." : null);
     const [loading, setLoading] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError(null);
+        if (!isLogin && (!fullName.trim() || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)*\.[^\s@.]{2,}$/.test(email.trim()))) {
+            setError("Escribe tu nombre y un correo con un dominio válido.");
+            return;
+        }
+        if (!isLogin && (!password.trim() || [...password].length < 12 || new TextEncoder().encode(password).length > 72)) {
+            setError("La contraseña debe tener al menos 12 caracteres y no superar 72 bytes.");
+            return;
+        }
         setLoading(true);
 
         const endpoint = isLogin ? "/api/auth/login" : "/api/auth/register";
         const payload = isLogin 
-            ? { email, password } 
-            : { email, password, fullName };
+            ? { email: email.trim(), password }
+            : { email: email.trim(), password, fullName: fullName.trim(), acceptedPolicies };
 
         try {
             const response = await backendFetch(endpoint, {
@@ -112,30 +122,45 @@ function AuthForm({ defaultIsLogin, oauthFailed }: { defaultIsLogin: boolean; oa
                         <p role="alert" className="mt-5 rounded-lg border border-error/20 bg-error-container p-3 text-sm text-on-error-container">{error}</p>
                     )}
 
-                    <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
+                    <form method="post" className="mt-6 space-y-4" onSubmit={handleSubmit}>
                         {!isLogin && (
                             <div className="space-y-1.5">
                                 <label htmlFor="auth-full-name" className="block text-sm font-semibold">Nombre completo</label>
-                                <input id="auth-full-name" name="fullName" type="text" autoComplete="name" required
+                                <input id="auth-full-name" name="fullName" type="text" autoComplete="name" required maxLength={255}
                                     value={fullName} onChange={(event) => setFullName(event.target.value)} className={fieldClass} />
                             </div>
                         )}
                         <div className="space-y-1.5">
                             <label htmlFor="auth-email" className="block text-sm font-semibold">Correo electrónico</label>
-                            <input id="auth-email" name="email" type="email" autoComplete="email" required
+                            <input id="auth-email" name="email" type="email" autoComplete="email" required maxLength={255}
                                 placeholder="tu@correo.com" value={email} onChange={(event) => setEmail(event.target.value)} className={fieldClass} />
                         </div>
                         <div className="space-y-1.5">
                             <label htmlFor="auth-password" className="block text-sm font-semibold">Contraseña</label>
                             <input id="auth-password" name="password" type="password" autoComplete={isLogin ? "current-password" : "new-password"} required
+                                minLength={isLogin ? undefined : 12} aria-describedby={isLogin ? undefined : "auth-password-hint"}
                                 value={password} onChange={(event) => setPassword(event.target.value)} className={fieldClass} />
+                            {!isLogin && <p id="auth-password-hint" className="text-xs text-on-surface-variant">Usa al menos 12 caracteres.</p>}
                         </div>
+                        {!isLogin && (
+                            <label className="flex items-start gap-2.5 text-sm">
+                                <input type="checkbox" name="acceptedPolicies" required checked={acceptedPolicies}
+                                    onChange={(event) => setAcceptedPolicies(event.target.checked)} className="mt-1 accent-primary" />
+                                <span>He leído el <Link className="underline" href="/legal/privacy" target="_blank">Aviso de privacidad</Link>
+                                    {" y los "}<Link className="underline" href="/legal/terms" target="_blank">Términos y condiciones</Link>.</span>
+                            </label>
+                        )}
 
                         <button type="submit" disabled={loading} aria-busy={loading}
                             className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-bold text-on-primary hover:bg-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-70">
                             {loading ? "Procesando…" : isLogin ? "Entrar a mi perfil" : "Crear mi cuenta"}
                             <ArrowRight size={16} aria-hidden="true" />
                         </button>
+                        {isLogin && <a className="inline-block text-sm font-semibold text-primary underline"
+                            href={supportRequest("GCV · Solicitud de recuperación de cuenta",
+                                "Hola, solicito ayuda para recuperar mi acceso a GCV.\n\nCorreo asociado a la cuenta: \n")}>
+                            ¿Olvidaste tu contraseña? Solicita ayuda por correo
+                        </a>}
                     </form>
 
                     {providers.length > 0 && (

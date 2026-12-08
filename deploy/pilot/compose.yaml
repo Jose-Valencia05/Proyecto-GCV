@@ -56,6 +56,8 @@ services:
     environment:
       CV_BACKEND_URL: http://backend:8080
       CV_TRUST_TAILSCALE_PROXY: "true"
+      CV_PRIVACY_ADDRESS: ${CV_PRIVACY_ADDRESS:-}
+      CV_SITE_ORIGIN: ${CV_SITE_ORIGIN:-}
     ports:
       - "127.0.0.1:13000:3000"
 

@@ -3,16 +3,16 @@ import styles from "./landing.module.css";
 
 const templates = {
   original: {
-    name: "Original", language: "es-MX", summary: "Resumen profesional",
+    name: "Original", summary: "Resumen profesional",
     skills: "Habilidades", experience: "Experiencia profesional", education: "Formación",
   },
   harvard: {
-    name: "Harvard", language: "en", summary: "Professional Summary",
-    skills: "Skills & Expertise", experience: "Professional Experience", education: "Education",
+    name: "Harvard", summary: "Resumen profesional",
+    skills: "Habilidades y conocimientos", experience: "Experiencia profesional", education: "Formación",
   },
   faang: {
-    name: "FAANG", language: "en", summary: null,
-    skills: "Technical Skills", experience: "Experience", education: "Education",
+    name: "FAANG", summary: null,
+    skills: "Habilidades técnicas", experience: "Experiencia", education: "Formación",
   },
 } as const;
 
@@ -20,33 +20,24 @@ type Template = keyof typeof templates;
 const templateChoices: Template[] = ["original", "harvard", "faang"];
 
 const example = {
-  "es-MX": {
     job: "Analista de producto",
     summary: "Analista de producto con experiencia en investigación de usuarios y análisis de datos.",
     skills: "SQL · Visualización de datos · Analítica de producto",
     experience: "Creé tableros para medir la activación de usuarios en cada lanzamiento.",
     degree: "Ingeniería Industrial",
-  },
-  en: {
-    job: "Product Analyst",
-    summary: "Product analyst with experience turning customer research and data into product improvements.",
-    skills: "SQL · Data visualization · Product analytics",
-    experience: "Built dashboards to track onboarding and measure activation across product releases.",
-    degree: "B.S. in Industrial Engineering",
-  },
 };
 
 function SampleDocument({ variant }: { variant: Template }) {
   const template = templates[variant];
-  const content = example[template.language];
+  const content = example;
 
-  return (
+    return (
     <article
       className={styles.paper}
       data-template={variant}
       aria-label={`Currículum de ejemplo, plantilla ${template.name}. Datos ficticios.`}
     >
-      <div lang={template.language}>
+      <div>
         <div className={styles.paperHeader}>
           <h2>Mariana Torres</h2>
           {variant !== "harvard" && <p className={styles.paperJob}>{content.job}</p>}

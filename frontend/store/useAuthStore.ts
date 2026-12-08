@@ -8,6 +8,7 @@ export interface AuthUser {
     fullName: string;
     downloadCredits: number;
     avatarUrl?: string;
+    hasPassword?: boolean;
 }
 
 export interface AuthSession {

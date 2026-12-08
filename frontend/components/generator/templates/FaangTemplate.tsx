@@ -1,7 +1,7 @@
 "use client";
 
 import { CVData, SummaryItem } from "../../../store/useCvStore";
-import { formatEducationDetails, formatLanguageLevel, visibleSkillGroups } from "@/lib/cv-fields";
+import { formatCertificationDate, formatEducationDetails, formatLanguageLevel, visibleSkillGroups } from "@/lib/cv-fields";
 import { ContactLinks } from "../ContactLinks";
 import { CvRichText } from "../CvRichText";
 
@@ -95,7 +95,7 @@ export default function FaangTemplate({ data, activeSummary }: Props) {
                         {data.certifications.map((certification) => (
                             <div key={certification.id} className="cv-resume-entry cv-certification">
                                 <span><strong>{certification.title}</strong> · {certification.issuer}</span>
-                                <span className="cv-certificate-date">{certification.date}</span>
+                                <span className="cv-certificate-date">{formatCertificationDate(certification.date)}</span>
                             </div>
                         ))}
                     </div>
