@@ -59,6 +59,8 @@ async function requestCvPdf(sessionKey: string, layout: CvPrintLayout, mode: "pr
 
 export async function previewCv(sessionKey: string, layout: CvPrintLayout, signal: AbortSignal) {
     const response = await requestCvPdf(sessionKey, layout, "preview", signal);
+    if (response.status === 503) throw new Error("El generador está ocupado. Espera un momento y vuelve a intentarlo.");
+    if (response.status === 504) throw new Error("La vista previa tardó demasiado. Inténtalo de nuevo.");
     return readApiJson<{ pages: CvPrintPage[] }>(response, "No se pudo preparar la vista previa.");
 }
 

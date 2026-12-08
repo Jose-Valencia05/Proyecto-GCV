@@ -1,9 +1,32 @@
+import { isIP } from "node:net";
 import { backendRequestHeaders, backendUrl, sessionCookie } from "@/lib/backend-server";
+import { RequestRateLimit, tooManyRequests } from "@/lib/request-rate-limit";
 
 export const runtime = "nodejs";
 
 const apiGroups = new Set(["auth", "cv", "summaries", "tags", "wallet"]);
 const oauthPath = /^\/(?:oauth2\/authorization|login\/oauth2\/code)\/(?:google|github)$/;
+
+const registrationWindowMs = 10 * 60 * 1000;
+const registrationsByIp = new RequestRateLimit<string>(5, registrationWindowMs);
+const registrationsTotal = new RequestRateLimit<string>(30, registrationWindowMs);
+const registrationService = "registration";
+
+function limitRegistration(request: Request) {
+    // The pilot publishes Next.js on loopback and Serve/Funnel replaces this header.
+    const forwarded = process.env.CV_TRUST_TAILSCALE_PROXY === "true"
+        ? request.headers.get("x-forwarded-for") ?? ""
+        : "";
+    const source = isIP(forwarded) ? forwarded : "unknown";
+
+    const now = performance.now();
+    const wait = Math.max(registrationsByIp.retryAfter(source, now), registrationsTotal.retryAfter(registrationService, now));
+    if (wait > 0) {
+        return tooManyRequests("Hay demasiados intentos de registro. Inténtalo más tarde.", wait);
+    }
+    registrationsByIp.record(source, now);
+    registrationsTotal.record(registrationService, now);
+}
 
 async function forward(request: Request, context: { params: Promise<{ path: string[] }> }) {
     const { path } = await context.params;
@@ -13,6 +36,11 @@ async function forward(request: Request, context: { params: Promise<{ path: stri
     const pathname = "/" + path.join("/");
     const oauth = request.method === "GET" && oauthPath.test(pathname);
     if (!oauth && (path[0] !== "api" || !apiGroups.has(path[1]))) return new Response(null, { status: 404 });
+
+    if (request.method === "POST" && pathname === "/api/auth/register") {
+        const limited = limitRegistration(request);
+        if (limited) return limited;
+    }
 
     try {
         const init: RequestInit & { duplex?: "half" } = {

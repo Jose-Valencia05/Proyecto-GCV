@@ -108,12 +108,30 @@ Publica Next.js en el origen HTTPS del sitio y deja Spring accesible desde Next.
 
 Genera el JAR con `mvn verify` en `backend/`. En `frontend/`, instala con `npm ci`, compila con `npm run build -- --webpack` e inicia con `npm run start`.
 
-Con el perfil Spring `prod` o `production`, los usuarios pueden exportar con créditos existentes. La venta y la recarga quedan pendientes de integrar una pasarela real.
+### Piloto en producción
+
+El piloto sirve para validar el despliegue y observar el uso del editor, las plantillas y la exportación. Arranca Spring con el perfil `prod` o `production`, que mantiene deshabilitadas la compra y la recarga de créditos.
+
+Las cuentas nuevas empiezan con cero créditos y pueden usar la vista previa gratuitamente. Para probar también la descarga del PDF, usa cuentas piloto con créditos de prueba ya asignados.
+
+El plan de operación del piloto en `server-y520` documenta Docker Compose, Tailscale y la verificación de las cuentas. [Plan del piloto](deploy/pilot/README.md)
+
+### Límites del registro y del exportador
+
+| Operación | Cuota por instancia de Next.js |
+| --- | --- |
+| Registro por correo | 5 intentos por origen y 30 en total por cada 10 minutos. |
+| Vista previa | 24 solicitudes admitidas por cuenta y minuto. |
+| Descarga | 6 solicitudes admitidas por cuenta y minuto. |
+
+Al rebasar una cuota, la API responde `429` con `Retry-After` en segundos. El exportador admite dos trabajos simultáneos. Cuando ambos están ocupados devuelve `503` con `Retry-After: 2`. La lectura del HTML, la impresión y la conversión a imágenes tienen plazos independientes. La vista previa espera a que el usuario deje de editar antes de solicitar un nuevo render. El saldo se descuenta al completar la generación del PDF de descarga.
+
+El stack del piloto habilita `CV_TRUST_TAILSCALE_PROXY=true` porque Next.js escucha en loopback y Tailscale establece el origen reenviado. La variable está desactivada por defecto. Si el origen no se puede verificar, los registros comparten la cuota de origen desconocido. Los contadores se conservan en memoria y se reinician al reiniciar Next.js.
 
 ## Comprobaciones
 
 - Ejecuta `mvn test` en `backend/`.
 - Ejecuta `npm run lint`, `npx tsc --noEmit` y `npm run build -- --webpack` en `frontend/`.
-- Ejecuta `node --test tests/cv-rich-text.test.mjs` en `frontend/` para comprobar el formato del contenido saneado.
-- Crea un perfil de prueba con experiencias etiquetadas de forma distinta. Guarda, recarga y aplica un filtro. En cada plantilla compara la cantidad de hojas, los saltos y el pie entre la vista previa y el PDF. Repite con el ajuste compacto. Usa los créditos de la pasarela simulada para probar las descargas.
-- En un entorno de prueba con HTTPS, comprueba el inicio y cierre de sesión, la carga de una foto y la exportación con un crédito asignado. Si habilitas OAuth, prueba cada proveedor desde su origen público.
+- Ejecuta `node --test "tests/*.test.mjs"` en `frontend/` para comprobar el formato del contenido saneado, las cuotas de los endpoints y la cancelación del exportador.
+- Crea un perfil de prueba con experiencias etiquetadas de forma distinta. Guarda, recarga y aplica un filtro. En cada plantilla compara la cantidad de hojas, los saltos y el pie entre la vista previa y el PDF. Repite con el ajuste compacto. En local puedes usar los créditos de la pasarela simulada.
+- En el piloto con HTTPS, comprueba el inicio y cierre de sesión, la carga de una foto y la exportación con un crédito asignado. Si habilitas OAuth, prueba cada proveedor desde su origen público.

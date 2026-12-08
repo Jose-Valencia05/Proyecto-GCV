@@ -28,7 +28,7 @@ export function CvPreviewSheet({ children, sessionKey, layout, onLayoutChange }:
                 const message = error instanceof Error ? error.message : "No se pudo preparar la vista previa.";
                 setResult((previous) => ({ request, pages: previous?.pages ?? [], error: message }));
             }
-        }, 450);
+        }, 850);
         return () => {
             window.clearTimeout(timer);
             controller.abort();

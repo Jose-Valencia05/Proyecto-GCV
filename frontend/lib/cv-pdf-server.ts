@@ -62,15 +62,25 @@ async function browserExecutable() {
 }
 
 function getPrintBrowser() {
-    printBrowser ??= browserExecutable().then(async executablePath => {
+    if (printBrowser) return printBrowser;
+    const launch = browserExecutable().then(async executablePath => {
         const browser = await chromium.launch({ executablePath, headless: true, chromiumSandbox: true, timeout: 15_000 });
-        browser.once("disconnected", () => { printBrowser = undefined; });
+        browser.once("disconnected", () => {
+            if (printBrowser === launch) printBrowser = undefined;
+        });
         return browser;
     }).catch(error => {
-        printBrowser = undefined;
+        if (printBrowser === launch) printBrowser = undefined;
         throw error;
     });
-    return printBrowser;
+    printBrowser = launch;
+    return launch;
+}
+
+export function resetPrintBrowser() {
+    const stalled = printBrowser;
+    printBrowser = undefined;
+    void stalled?.then(browser => browser.close()).catch(() => {});
 }
 
 export async function renderCvPdf(html: string, layout: CvPrintLayout, signal: AbortSignal) {
@@ -82,7 +92,9 @@ export async function renderCvPdf(html: string, layout: CvPrintLayout, signal: A
     const [styles, browser] = await Promise.all([getPrintStyles(), getPrintBrowser()]);
     signal.throwIfAborted();
     const context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block" });
-    const abort = () => { void context.close().catch(() => {}); };
+    let closing: Promise<void> | undefined;
+    const close = () => closing ??= context.close();
+    const abort = () => { void close().catch(() => {}); };
     signal.addEventListener("abort", abort, { once: true });
     let timeout: NodeJS.Timeout | undefined;
     try {
@@ -117,6 +129,6 @@ export async function renderCvPdf(html: string, layout: CvPrintLayout, signal: A
     } finally {
         signal.removeEventListener("abort", abort);
         clearTimeout(timeout);
-        await context.close();
+        await close();
     }
 }

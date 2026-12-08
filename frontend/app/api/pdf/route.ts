@@ -1,34 +1,40 @@
 import { backendRequestHeaders, backendUrl } from "@/lib/backend-server";
 import { csrfHeader, sessionHeader } from "@/lib/session-http";
-import { renderCvPdf } from "@/lib/cv-pdf-server";
+import { renderCvPdf, resetPrintBrowser } from "@/lib/cv-pdf-server";
 import { renderCvPreview } from "@/lib/cv-preview-server";
+import { RequestRateLimit, tooManyRequests } from "@/lib/request-rate-limit";
+import { untilAborted } from "@/lib/until-aborted";
 
 export const runtime = "nodejs";
 
 const maxBodyBytes = 5_000_000;
+const previewRate = new RequestRateLimit<number>(24, 60_000);
+const downloadRate = new RequestRateLimit<number>(6, 60_000);
 let rendering = 0;
 
 function failure(error: string, status: number) {
     return Response.json({ error }, { status });
 }
 
-async function readHtml(request: Request) {
+async function readHtml(request: Request, signal: AbortSignal) {
     if (!request.body) return null;
     const reader = request.body.getReader();
     const chunks: Uint8Array[] = [];
     let length = 0;
+    let complete = false;
     try {
         while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            length += value.byteLength;
-            if (length > maxBodyBytes) {
-                await reader.cancel();
-                return null;
+            const { done, value } = await untilAborted(reader.read(), signal);
+            if (done) {
+                complete = true;
+                break;
             }
+            length += value.byteLength;
+            if (length > maxBodyBytes) return null;
             chunks.push(value);
         }
     } finally {
+        if (!complete) void reader.cancel().catch(() => {});
         reader.releaseLock();
     }
     const body = Buffer.concat(chunks).toString("utf8");
@@ -50,26 +56,57 @@ export async function POST(request: Request) {
     const preview = query.get("mode") === "preview";
     const layout = query.get("layout") === "compact" ? "compact" : "normal";
 
+    let phase = "sesión";
     try {
         const profile = await fetch(backendUrl("/api/auth/me"), options);
         if (!profile.ok) return failure("No se pudo verificar tu sesión.", profile.status);
         const account = await profile.json();
         if (account.sessionKey !== sessionKey) return failure("Inicia sesión para preparar el CV.", 401);
-        if (typeof account.user?.downloadCredits !== "number") return failure("No se pudo verificar el saldo.", 502);
-        if (!preview && account.user.downloadCredits <= 0) return failure("Te faltan créditos de descarga.", 402);
-        if (rendering >= 2) return failure("El exportador está ocupado. Inténtalo de nuevo.", 503);
+        const accountId = account.user?.id;
+        if (!Number.isSafeInteger(accountId) || accountId <= 0 || typeof account.user?.downloadCredits !== "number") {
+            return failure("No se pudo verificar la cuenta.", 502);
+        }
 
+        const rate = preview ? previewRate : downloadRate;
+        const now = performance.now();
+        const wait = rate.retryAfter(accountId, now);
+        if (wait > 0) {
+            return tooManyRequests(preview
+                ? "Has solicitado demasiadas vistas previas. Espera un momento y vuelve a intentarlo."
+                : "Has solicitado demasiadas descargas. Espera un momento y vuelve a intentarlo.", wait);
+        }
+        if (!preview && account.user.downloadCredits <= 0) return failure("Te faltan créditos de descarga.", 402);
+        if (rendering >= 2) {
+            return Response.json({ error: "El exportador está ocupado. Inténtalo de nuevo." }, {
+                status: 503,
+                headers: { "Retry-After": "2", "Cache-Control": "no-store" },
+            });
+        }
+
+        rate.record(accountId, now);
         rendering++;
         try {
-            const html = await readHtml(request);
+            phase = "lectura del HTML";
+            const html = await readHtml(request, AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]));
             if (!html) return failure("La plantilla está vacía o supera el tamaño de descarga.", 400);
-            const pdf = await renderCvPdf(html, layout, request.signal);
-            if (request.signal.aborted) return failure("Se canceló la descarga.", 400);
+
+            phase = "impresión";
+            const printDeadline = AbortSignal.timeout(40_000);
+            const printSignal = AbortSignal.any([request.signal, printDeadline]);
+            const pdf = await untilAborted(renderCvPdf(html, layout, printSignal), printDeadline)
+                .catch(error => {
+                    if (printDeadline.aborted) resetPrintBrowser();
+                    throw error;
+                });
+            request.signal.throwIfAborted();
+
             if (preview) {
+                phase = "conversión a imágenes";
                 const pages = await renderCvPreview(pdf, request.signal);
                 return Response.json({ pages }, { headers: { "Cache-Control": "no-store" } });
             }
 
+            phase = "confirmación del crédito";
             const debit = await fetch(backendUrl("/api/wallet/consume"), { ...options, method: "POST", signal: AbortSignal.timeout(10_000) });
             if (!debit.ok) return failure("No se pudo confirmar el crédito de descarga.", debit.status);
             const balance = await debit.json();
@@ -85,7 +122,12 @@ export async function POST(request: Request) {
         }
     } catch (error) {
         if (request.signal.aborted) return failure("Se canceló la preparación del CV.", 400);
-        console.error("No se pudo generar el PDF", error instanceof Error ? error.name : "Error");
+        if (error instanceof Error && error.name === "TimeoutError") {
+            console.warn("GCV PDF: tiempo agotado", { phase, preview });
+            const status = phase === "lectura del HTML" ? 408 : 504;
+            return failure("Se agotó el tiempo para preparar el CV. Inténtalo de nuevo.", status);
+        }
+        console.error("No se pudo generar el PDF", { phase, preview, error: error instanceof Error ? error.name : "Error" });
         return failure(preview ? "No se pudo generar la vista previa. Inténtalo de nuevo." : "No se pudo generar el PDF. Inténtalo de nuevo.", 500);
     }
 }
